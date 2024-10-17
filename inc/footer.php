@@ -8,10 +8,10 @@
             </div>
             <div class="max-w-3xl mx-auto">
                     <ul class="text-lg flex items-center justify-center flex-col gap-7 md:flex-row md:gap-12 transition-all duration-500 py-16 mb-10">
-                        <li><a href="/status" class="text-blue-200 hover:text-blue-300">Status</a></li>
-                        <li><a href="/terms" class="text-blue-200 hover:text-blue-300">Terms</a></li>
-                        <li><a href="/imprint" class="text-blue-200 hover:text-blue-300">Imprint</a></li>
-                        <li><a href="/privacy" class="text-blue-200 hover:text-blue-300">Privacy</a></li>
+                        <li><a href="https://astroid.cc/status" class="text-blue-200 hover:text-blue-300">Status</a></li>
+                        <li><a href="https://astroid.cc/terms" class="text-blue-200 hover:text-blue-300">Terms</a></li>
+                        <li><a href="https://astroid.cc/imprint" class="text-blue-200 hover:text-blue-300">Imprint</a></li>
+                        <li><a href="https://astroid.cc/privacy" class="text-blue-200 hover:text-blue-300">Privacy</a></li>
                     </ul>
                     <span class="text-lg text-gray-100 text-center block">©<a href="https://astroid.cc/status">Astroid</a> 2024 - Present, All rights reserved.</span>
             </div>
