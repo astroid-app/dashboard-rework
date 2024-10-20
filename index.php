@@ -6,7 +6,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
+<<<<<<< HEAD
   <title>💖 Astroid Orbit Hub</title>
+=======
+  <title>💖 Astroid | Dashboard</title>
+>>>>>>> e83c59f5f5fb400195708d82e8d9649ce70340cc
 
   <link href="/src/styles/output.css" rel="stylesheet">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
@@ -15,7 +19,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
   <meta name="description" content="Astroid enables seamless integration of Discord, Guilded, Nerimity, and Revolt servers. Messaging across platforms, fostering streamlined communication on community growth. Expand your reach and engage with a broader audience, accelerating online community development.">
-  <meta name="author" content="💖 Astroid">
+  <meta name="author" content="💖 Astroid | Dashboard">
   <meta content="#A97EBD" data-react-helmet="true" name="theme-color">
   <meta property="og:image" content="favicon.png">
 
