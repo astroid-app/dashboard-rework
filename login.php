@@ -19,7 +19,6 @@
     <meta content="#A97EBD" data-react-helmet="true" name="theme-color">
     <meta property="og:image" content="favicon.png">
 
-    <?php include 'inc/head.php'; ?>
 </head>
 
 <body class="bg-gray-900">

@@ -1,7 +1,7 @@
 <header class="bg-gray-800 border-b border-gray-700 sticky top-0 animate-fade-down animate-duration-[500ms]" style="z-index: 100 !important;">
   <nav class="mx-auto flex max-w-7xl items-center justify-between p-2 lg:px-8" aria-label="Global">
     <div class="flex lg:flex-1">
-      <a href="#" class="-m-1.5 p-1.5">
+      <a href="/" class="-m-1.5 p-1.5 text-blue-300">
         <span class="sr-only">Astroid</span>
         <img class="h-10 w-auto" src="/src/assets/img/Astroid-banner.png" alt="">
         Orbit Hub
