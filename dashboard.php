@@ -22,47 +22,95 @@
   <?php include 'inc/check.php'; ?>
 </head>
 
-<body class="bg-gray-900" data-scroll-container>
-<?php include 'inc/nav.php'; ?>
+<body class="bg-gray-900 text-white" data-scroll-container>
+  <?php include 'inc/nav.php'; ?>
 
+  <div class="container mx-auto px-4 py-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <div id="discord_channels" class="space-y-4">
+        <h2 class="text-xl font-semibold mb-4">Discord Channels</h2>
+      </div>
+      <div id="guilded_channels" class="space-y-4">
+        <h2 class="text-xl font-semibold mb-4">Guilded Channels</h2>
+      </div>
+      <div id="revolt_channels" class="space-y-4">
+        <h2 class="text-xl font-semibold mb-4">Revolt Channels</h2>
+      </div>
+      <div id="nerimity_channels" class="space-y-4">
+        <h2 class="text-xl font-semibold mb-4">Nerimity Channels</h2>
+      </div>
+    </div>
+  </div>
+
+  <?php include 'inc/scripts.php'; ?>
+
+  <script>
+    const token = localStorage.getItem("token");
+    const endpoint_id = localStorage.getItem("endpoint_id");
+    const apiUrl = `https://api.astroid.cc/${endpoint_id}?token=${token}`;
+
+    fetch(apiUrl)
+      .then((response) => response.json())
+      .then(async (data) => {
+        localStorage.setItem("config", JSON.stringify(data.config));
+
+        function createChannelCard(channelName, channelId, platform) {
+          const card = document.createElement("div");
+          card.className = "bg-gray-900 rounded-lg p-4 shadow-lg border border-gray-700";
+          
+          const nameElement = document.createElement("p");
+          nameElement.className = "text-lg font-medium";
+          nameElement.innerText = channelName;
+
+          const idElement = document.createElement("p");
+          idElement.className = "text-sm text-gray-400";
+          idElement.innerText = `ID: ${channelId}`;
+
+          const editButton = document.createElement("button");
+          editButton.className = "mt-4 inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
+          editButton.innerHTML = "Edit channel";
+
+          card.appendChild(nameElement);
+          card.appendChild(idElement);
+          card.appendChild(editButton);
+
+          document.getElementById(`${platform}_channels`).appendChild(card);
+        }
+
+        async function getChannelNameById(channelId, platform) {
+          try {
+            const response = await fetch(`https://api.astroid.cc/channel/name/${platform}?id=${channelId}&token=${token}`);
+            const data = await response.json();
+            return data || `Unknown Channel (${channelId})`; // Use channel name if available, otherwise fallback
+          } catch (error) {
+            console.error("Error fetching channel name:", error);
+            return `Unknown Channel (${channelId})`;
+          }
+        }
+
+        data.config.channels.discord.forEach(async (channel) => {
+          const name = await getChannelNameById(channel, "discord");
+          createChannelCard(name, channel, "discord");
+        });
+
+        data.config.channels.guilded.forEach(async (channel) => {
+          const name = await getChannelNameById(channel, "guilded");
+          createChannelCard(name, channel, "guilded");
+        });
+
+        data.config.channels.revolt.forEach(async (channel) => {
+          const name = await getChannelNameById(channel, "revolt");
+          createChannelCard(name, channel, "revolt");
+        });
+
+        data.config.channels.nerimity.forEach(async (channel) => {
+          const name = await getChannelNameById(channel, "nerimity");
+          createChannelCard(name, channel, "nerimity");
+        });
+      });
+
+  </script>
 
 </body>
-<?php include 'inc/scripts.php'; ?>
-<script>
-  const nav = document.querySelector('.nav');
-  window.addEventListener('scroll', fixNav);
-
-  function fixNav() {
-    if (window.scrollY > nav.offsetHeight + 10) {
-      nav.classList.add('active');
-    } else {
-      nav.classList.remove('active');
-    }
-  }
-
-  var item = document.getElementsByClassName('item');
-
-  for (let i = 0; i < item.length; i++) {
-    item[i].addEventListener('click', function(el) {
-
-      el.currentTarget.classList.toggle('item--open');
-
-      for (let i = 0; i < item.length; i++) {
-        if (item[i] !== el.currentTarget && item[i].className === "item item--open") {
-          item[i].classList.remove('item--open');
-        }
-      }
-    });
-  };
-
-  function toggleDropdown() {
-    var dropdown = document.getElementById("dropdown");
-    if (dropdown.style.display === "block") {
-      dropdown.style.display = "none";
-    } else {
-      dropdown.style.display = "block";
-    }
-  }
-</script>
 
 </html>
