@@ -39,7 +39,7 @@
       </div>
       <div id="revolt_channels" class="space-y-4">
       <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-            <i class="fas fa-comments pr-2"></i>Revolt Channels
+            <a style="font-weight: 800;">R</a> Revolt Channels
         </h2>
       </div>
       <div id="nerimity_channels" class="space-y-4">
