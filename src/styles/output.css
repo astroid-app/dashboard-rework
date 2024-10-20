@@ -1055,6 +1055,10 @@ video {
   padding-bottom: 6rem;
 }
 
+.pr-2 {
+  padding-right: 0.5rem;
+}
+
 .pt-10 {
   padding-top: 2.5rem;
 }
@@ -1212,6 +1216,11 @@ video {
 .animate-infinite {
   --tw-animate-iteration: infinite;
   animation-iteration-count: var(--tw-animate-iteration);
+}
+
+.animate-ease-in-out {
+  --tw-animate-easing: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-timing-function: var(--tw-animate-easing);
 }
 
 .animate-ease-linear {
