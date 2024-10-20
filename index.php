@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
-  <title>💖 Astroid</title>
+  <title>💖 Astroid Orbit Hub</title>
 
   <link href="/src/styles/output.css" rel="stylesheet">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
@@ -55,129 +55,33 @@
 
 <body class="bg-gray-900" data-scroll-container>
 
-<?php include 'inc/nav.php'; ?>
-
-
-  <section id="stats-section" class="bg-gray-900 py-16" >
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <h2 class="text-3xl font-bold text-white">Current statistics</h2>
-      <div class="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <div class="p-6 bg-gray-800 rounded-lg shadow-lg animate-fade animate-fill-forwards">
-          <h3 class=" text-lg font-medium text-white" id="total-messages-num">-</h3>
-          <p class="mt-2 text-base text-gray-300"><i class="fa-solid fa-message"></i> Total messages</p>
-        </div>
-        <div class="p-6 bg-gray-800 rounded-lg shadow-lg animate-fade animate-fill-forwards">
-          <h3 class=" text-lg font-medium text-white" id="messages-month-num">-</h3>
-          <p class="mt-2 text-base text-gray-300"><i class="fa-solid fa-message"></i> Total messages this month</p>
-        </div>
-        <div class="p-6 bg-gray-800 rounded-lg shadow-lg animate-fade animate-fill-forwards">
-          <h3 class=" text-lg font-medium text-white" id="total-servers-num">-</h3>
-          <p class="mt-2 text-base text-gray-300"><i class="fa-solid fa-server"></i> Total servers</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="relative py-16 dark:bg-gray-900 bg-gray-800 border-t-2 border-b-2 border-gray-700" id="our-team">
-    <div class="absolute inset-0">
-      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+<div id="loader" class="flex items-center justify-center min-h-screen ">
+  <div class=" animate-wiggle">
+    <svg viewBox="0 0 24 24" class="animate-shake animate-infinite animate-duration-300 animate-ease-linear" fill="none" xmlns="http://www.w3.org/2000/svg" transform="rotate(45)" stroke="#ffffff" width="100" height="100">
+      <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
+      <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
+      <g id="SVGRepo_iconCarrier">
+        <g clip-path="url(#clip0_303_1103)">
+          <path d="M17 12C15.8757 13.1243 11.5 16.5 11.5 16.5M17 12C20 9 20 7 20 4C17 4 15 4 12 7M17 12L17.4752 14.376C17.8031 16.0153 17.29 17.71 16.1078 18.8922L14.9374 20.0626C14.4676 20.5324 13.6788 20.4219 13.3562 19.8411L11.5 16.5M12 7L7.5 12.5M12 7L9.62395 6.52479C7.98465 6.19693 6.28996 6.71004 5.10784 7.89216L3.93743 9.06257C3.46765 9.53235 3.57813 10.3212 4.1589 10.6438L7.5 12.5M7.5 12.5L11.5 16.5M15.5 8.50049L14.5 9.50049M3 21L6.39223 20.3216C7.32708 20.1346 8 19.3138 8 18.3604L8 18C8 16.8954 7.10457 16 6 16L5.63961 16C4.68625 16 3.86542 16.6729 3.67845 17.6078L3 21Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </g>
         <defs>
-          <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:rgb(61,96,255);stop-opacity:0.9" />
-            <stop offset="100%" style="stop-color:rgb(52, 213, 235);stop-opacity: 0.9em;" />
-          </linearGradient>
-          <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="40" />
-          </filter>
+          <clipPath id="clip0_303_1103">
+            <rect width="24" height="24" fill="white"></rect>
+          </clipPath>
         </defs>
-        <rect width="100%" height="100%" fill="url(#grid)" />
-        <circle cx="30%" cy="30%" r="20%" fill="url(#grad1)" filter="url(#blur)" opacity="0.5" />
-        <circle cx="70%" cy="70%" r="25%" fill="url(#grad1)" filter="url(#blur)" opacity="0.5" />
-        <circle cx="50%" cy="50%" r="15%" fill="url(#grad1)" filter="url(#blur)" opacity="0.5" />
-      </svg>
-    </div>
-    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <h2 class="text-3xl font-bold text-white dark:text-gray-900">Dashboard (coming soon)</h2>
-      <p class="text-1xl font-bold text-white dark:text-gray-900">Our upcoming dashboard will provide real-time analytics, user management, and seamless integration with all your favorite platforms. Stay tuned for more updates!</p>
-      <div class="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3">
-        <div class="p-6 bg-gray-900 dark:bg-gray-700 rounded-lg shadow-lg">
-          <h3 class=" text-lg font-medium text-white dark:text-gray-900">#general</h3>
-          <a class="mt-4 inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400">Edit channel</a>
-        </div>
-        <div class="p-6 bg-gray-900 dark:bg-gray-700 rounded-lg shadow-lg">
-          <h3 class=" text-lg font-medium text-white dark:text-gray-900">#random</h3>
-          <a class="mt-4 inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400">Edit channel</a>
-        </div>
-        <div class="p-6 bg-gray-900 dark:bg-gray-700 rounded-lg shadow-lg">
-          <h3 class=" text-lg font-medium text-white dark:text-gray-900">#support</h3>
-          <a class="mt-4 inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400">Edit channel</a>
-        </div>
-      </div>
-    </div>
-  </section>
+      </g>
+    </svg>
+  </div>
+</div>
 
-
-  <?php include 'inc/footer.php'; ?>
 </body>
 <?php include 'inc/scripts.php'; ?>
 <script>
-  document.addEventListener('DOMContentLoaded', function() {
-    const section = document.getElementById('stats-section');
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          getStats();
-          observer.unobserve(section);
-        }
-      });
-    }, {
-      threshold: 0.1
-    });
-
-    observer.observe(section);
-  });
-</script>
-<script>
-  async function getStats() {
-    const res = await fetch("https://api.astroid.cc/statistics");
-    const data = await res.json();
-
-    // animation from https://jshakespeare.com/simple-count-up-number-animation-javascript-react/
-    const animationDuration = 1500;
-    const frameDuration = 1000 / 60;
-    const totalFrames = Math.round(animationDuration / frameDuration);
-    const easeOutQuad = t => t * (2 - t);
-
-    const animateCountUp = el => {
-      let frame = 0;
-      const countTo = parseInt(el.innerHTML, 10);
-      const counter = setInterval(() => {
-        frame++;
-        const progress = easeOutQuad(frame / totalFrames);
-        const currentCount = Math.round(countTo * progress);
-        if (parseInt(el.innerHTML, 10) !== currentCount) {
-          el.innerHTML = currentCount;
-        }
-        if (frame === totalFrames) {
-          clearInterval(counter);
-          if (el.id == "total-messages-num") {
-            el.innerText = data.messages.total_rounded + "+";
-          }
-
-        }
-      }, frameDuration);
-    };
-    document.querySelector("#total-servers-num").innerText = data.endpoints;
-    document.querySelector("#total-messages-num").innerText = data.messages.total_rounded;
-    document.querySelector("#messages-month-num").innerText = data.messages.month;
-
-    animateCountUp(document.querySelector('#total-servers-num'));
-    animateCountUp(document.querySelector('#total-messages-num'));
-    animateCountUp(document.querySelector('#messages-month-num'));
-
-    document.querySelector("#total-servers-num").innerText = document.querySelector("#total-messages-num").innerText + "+";
-  }
+if (!localStorage.getItem("token") && !localStorage.getItem("endpoint_id")) {
+    window.location.href = "/login";
+} else {
+    window.location.href = "/dashboard";
+}
 </script>
 <script>
   const nav = document.querySelector('.nav');
