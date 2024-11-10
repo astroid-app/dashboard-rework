@@ -52,7 +52,7 @@
 
     <!-- Modal HTML -->
     <div id="edit-popup" class="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 hidden" style="z-index: 500;">
-    <div class="bg-gray-800 p-6 rounded-lg shadow-lg w-1/2 text-white" style="z-index: 400 !important;">
+    <div class="bg-gray-800 p-6 rounded-lg shadow-lg w-full max-w-md text-white mx-4" style="z-index: 400 !important;">
       <h2 class="text-xl font-bold mb-4">Edit Channel</h2>
       <p id="popup-channel-id" class="mb-2"></p>
       <p id="popup-platform" class="mb-4 inline-block rounded-full bg-blue-500/10 px-3 py-1 text-sm font-semibold leading-6 text-blue-200 ring-1 ring-inset ring-blue-500/20"></p>
