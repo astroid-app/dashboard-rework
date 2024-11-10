@@ -96,6 +96,9 @@
       <button onclick="closeEditModal()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-500 mr-2">
         <i class="fas fa-save pr-2"></i> Save
       </button>
+      <button onclick="closeEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500 mr-2">
+        <i class="fas fa-trash pr-2"></i> Delete
+      </button>
       <button onclick="closeEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500">
         <i class="fas fa-times pr-2"></i> Close
       </button>
