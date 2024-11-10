@@ -1290,6 +1290,16 @@ video {
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
 
+.animate-delay-200 {
+  --tw-animate-delay: 200ms;
+  animation-delay: var(--tw-animate-delay);
+}
+
+.animate-duration-200 {
+  --tw-animate-duration: 200ms;
+  animation-duration: var(--tw-animate-duration);
+}
+
 .animate-duration-300 {
   --tw-animate-duration: 300ms;
   animation-duration: var(--tw-animate-duration);
