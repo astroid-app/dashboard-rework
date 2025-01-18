@@ -58,7 +58,7 @@
                 </div>
                 <div class="flex items-center justify-between">
                     <div class="text-sm">
-                        <a href="/i-forgot-token" class="font-medium text-blue-500 hover:text-blue-400">Forgot your token?</a>
+                        <a href="https://docs.astroid.cc/api/get-started/getting-an-endpoint-token#generateing-a-new-token" class="font-medium text-blue-500 hover:text-blue-400">Forgot your token?</a>
                     </div>
                 </div>
                 <div>
