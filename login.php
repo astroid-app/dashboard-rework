@@ -104,6 +104,7 @@
         document.addEventListener("DOMContentLoaded", async function() {
             const endpointParam = getUrlParameter('endpoint');
             const tokenParam = getUrlParameter('token');
+            const avatarParam = getUrlParameter('avatar');
 
             if (endpointParam) {
             document.getElementById('endpoint-id').value = endpointParam;
@@ -111,6 +112,10 @@
 
             if (tokenParam) {
             document.getElementById('token').value = tokenParam;
+            }
+
+            if (avatarParam) {
+                localStorage.setItem("avatar", avatarParam);
             }
 
             const urlParams = new URLSearchParams(window.location.search);

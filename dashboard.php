@@ -39,6 +39,7 @@
         <a id="logout" style="cursor: pointer;" class="text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
           <i class="fas fa-sign-out-alt pr-2"></i> Logout
         </a>
+        <img src="/path/to/profile/picture.jpg" id="profileimage" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/svgs/solid/user-circle.svg';" alt="User Profile" class="rounded-full border border-gray-700 w-10 h-10 ml-5">
         <div class="flex items-center ml-5">
           <span id="endpoint_status_pulse" class="inline-block w-3 h-3 bg-red-500 rounded-full animate-pulse animate-infinite animate-duration-[2000ms] absolute" style="z-index: 2;" data-tooltip="Endpoint Status"></span>
           <span id="endpoint_status_ping" class="inline-block w-3 h-3 bg-orange-500 rounded-full animate-ping animate-infinite animate-duration-[2000ms] absolute" style="z-index: 1;" data-tooltip="Endpoint Status"></span>
@@ -188,6 +189,10 @@
     const token = localStorage.getItem("token");
     const endpoint_id = localStorage.getItem("endpoint_id");
     const apiUrl = `https://api.astroid.cc/${endpoint_id}?token=${token}`;
+    const profilePictureUrl = localStorage.getItem("avatar");
+    if (profilePictureUrl) {
+      document.getElementById("profileimage").src = profilePictureUrl;
+    }
 
     //some random useless (for now) debugging I've disabled
     //fetch(apiUrl)
