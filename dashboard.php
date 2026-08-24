@@ -14,7 +14,7 @@
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
-  <meta name="description" content="Astroid enables seamless integration of Discord, Guilded, Nerimity, and Revolt servers. Messaging across platforms, fostering streamlined communication on community growth. Expand your reach and engage with a broader audience, accelerating online community development.">
+  <meta name="description" content="Astroid enables seamless integration of Discord, Nerimity and Revolt servers. Messaging across platforms, fostering streamlined communication on community growth. Expand your reach and engage with a broader audience, accelerating online community development.">
   <meta name="author" content="💖 Astroid Orbit Hub">
   <meta content="#3D66EEFF" data-react-helmet="true" name="theme-color">
   <meta property="og:image" content="favicon.png">
@@ -59,10 +59,9 @@
             <path d="M17 12C15.8757 13.1243 11.5 16.5 11.5 16.5M17 12C20 9 20 7 20 4C17 4 15 4 12 7M17 12L17.4752 14.376C17.8031 16.0153 17.29 17.71 16.1078 18.8922L14.9374 20.0626C14.4676 20.5324 13.6788 20.4219 13.3562 19.8411L11.5 16.5M12 7L7.5 12.5M12 7L9.62395 6.52479C7.98465 6.19693 6.28996 6.71004 5.10784 7.89216L3.93743 9.06257C3.46765 9.53235 3.57813 10.3212 4.1589 10.6438L7.5 12.5M7.5 12.5L11.5 16.5M15.5 8.50049L14.5 9.50049M3 21L6.39223 20.3216C7.32708 20.1346 8 19.3138 8 18.3604L8 18C8 16.8954 7.10457 16 6 16L5.63961 16C4.68625 16 3.86542 16.6729 3.67845 17.6078L3 21Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
           </g>
       </svg>
-    </div>
-    <div id="loading-state" class="mt-4 text-lg font-medium" style="margin-top: 150px;margin-left: -160px;">Loading...</div>
   </div>
-
+  <div id="loading-state" class="mt-4 text-lg font-medium">Loading...</div>
+</div>
   <div class="container mx-auto px-4 py-6" style="display: none;">
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
       <div id="discord_channels" class="space-y-4">
@@ -70,23 +69,26 @@
           <i class="fab fa-discord pr-2"></i>Discord Channels
         </h2>
       </div>
-      <div id="guilded_channels" class="space-y-4">
+            <div id="revolt_channels" class="space-y-4">
         <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-          <i class="fab fa-guilded pr-2"></i>Guilded Channels
-        </h2>
-      </div>
-      <div id="revolt_channels" class="space-y-4">
-        <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-          <a style="font-weight: 800;">R</a> Revolt Channels
+          <i class="fab fa-discord pr-2"></i>Discord Channels
         </h2>
       </div>
       <div id="nerimity_channels" class="space-y-4">
         <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-          <img src="nerimity.png" style="height: 25px; display: inline-block; vertical-align: middle; margin-right: 8px;"> Nerimity Channels
+          <i class="fab fa-discord pr-2"></i>Discord Channels
         </h2>
       </div>
-    </div>
-  </div>
+        <!-- Blacklist HTML -->
+        <div class="blacklist bg-gray-800 rounded-lg p-4 shadow-lg border border-gray-700 max-w-lg mt-24 ml-5 flex flex-col items-center text-center text-white" style="display: table; width: 500px;margin-top: 50px;">
+      <h1 class="text-2xl font-bold mb-4">Blacklist</h1>
+      <div class="flex justify-center items-center">
+        <input id="blacklist-input" class="blacklist-input w-90% bg-gray-700 rounded-lg mt-2 p-2 mr-2 focus:outline-none focus:bg-gray-600" />
+        <button class="blacklist-save mt-2 inline-block text-center rounded-md bg-blue-900 px-3.5 py-2 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 h-full" id="save">Add</button>
+      </div>
+      <h2 class="text-xl font-semibold mt-6 mb-2">Blacklisted Words</h2>
+      <div class="blacklisted-words flex flex-col justify-center items-center text-center mx-auto mt-2 mb-5 p-4 bg-gray-700 rounded-md w-full" id="blacklisted-words"></div>
+      </div>
 
   <!-- Modal HTML -->
   <div id="edit-popup" class="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 hidden animate-fade animate-ease-in-out animate-duration-200" style="z-index: 500;">
@@ -107,15 +109,7 @@
         <input type="text" id="discord_webhook_url" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
       </div>
       <div class="mb-4">
-        <hr class="border-gray-600">
-      </div>
-      <div class="mb-4">
-        <label for="guilded_channel_id" class="block text-sm font-medium text-gray-300">Guilded Channel ID</label>
-        <input type="text" id="guilded_channel_id" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
-      </div>
-      <div class="mb-4">
-        <label for="guilded_webhook_url" class="block text-sm font-medium text-gray-300">Guilded Webhook URL</label>
-        <input type="text" id="guilded_webhook_url" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
+      <hr class="border-gray-600">
       </div>
       <div class="mb-4">
         <hr class="border-gray-600">
@@ -131,15 +125,15 @@
         <input type="text" id="nerimity_channel_id" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
       </div>
       <div class="flex justify-end">
-        <button onclick="closeEditModal()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-500 mr-2">
-          <i class="fas fa-save pr-2"></i> Save
-        </button>
-        <button onclick="closeEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500 mr-2">
-          <i class="fas fa-trash pr-2"></i> Delete
-        </button>
-        <button onclick="closeEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500">
-          <i class="fas fa-times pr-2"></i> Close
-        </button>
+      <button onclick="saveEditModal()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-500 mr-2">
+        <i class="fas fa-save pr-2"></i> Save
+      </button>
+      <button onclick="deleteEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500 mr-2">
+        <i class="fas fa-trash pr-2"></i> Delete
+      </button>
+      <button onclick="closeEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500">
+        <i class="fas fa-times pr-2"></i> Close
+      </button>
       </div>
     </div>
   </div>
@@ -189,18 +183,65 @@
     const token = localStorage.getItem("token");
     const endpoint_id = localStorage.getItem("endpoint_id");
     const apiUrl = `https://api.astroid.cc/${endpoint_id}?token=${token}`;
-    const profilePictureUrl = localStorage.getItem("avatar");
-    if (profilePictureUrl) {
-      document.getElementById("profileimage").src = profilePictureUrl;
+
+    function addBlacklistWordButton(word) {
+      const wordElement = document.createElement("button");
+      wordElement.className = "inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-red-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
+      wordElement.innerText = word;
+      wordElement.title = "Click to remove";
+      wordElement.onclick = () => removeBlacklistWord(word, wordElement);
+      document.getElementById("blacklisted-words").appendChild(wordElement);
     }
 
-    //some random useless (for now) debugging I've disabled
-    //fetch(apiUrl)
-    //  .then(response => response.json())
-    //  .then(data => {
-    //    console.log("API Response:", data);
-    //  })
-    //  .catch(error => console.error('Error fetching API:', error));
+    async function removeBlacklistWord(word, element) {
+      try {
+        const response = await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ blacklist: [word] }),
+        });
+        if (!response.ok) {
+          console.error("Failed to remove blacklist word:", await response.text());
+          return;
+        }
+      } catch (error) {
+        console.error("Error removing blacklist word:", error);
+        return;
+      }
+
+      const config = JSON.parse(localStorage.getItem("config"));
+      config.blacklist = config.blacklist.filter((w) => w !== word);
+      localStorage.setItem("config", JSON.stringify(config));
+      element.remove();
+    }
+
+    document.getElementById("save").onclick = async function () {
+      const input = document.getElementById("blacklist-input");
+      const word = input.value.trim();
+      if (!word) return;
+
+      try {
+        const response = await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ blacklist: [word] }),
+        });
+        if (!response.ok) {
+          console.error("Failed to add blacklist word:", await response.text());
+          return;
+        }
+      } catch (error) {
+        console.error("Error adding blacklist word:", error);
+        return;
+      }
+
+      const config = JSON.parse(localStorage.getItem("config"));
+      config.blacklist.push(word);
+      localStorage.setItem("config", JSON.stringify(config));
+
+      addBlacklistWordButton(word);
+      input.value = "";
+    };
 
     document.getElementById("loading-state").innerText = "Fetching config values...";
 
@@ -232,13 +273,13 @@
           card.appendChild(nameElement);
           card.appendChild(idElement);
           card.appendChild(editButton);
-
+          console.info(`Appending card for channel: ${channelName} (${channelId}) on ${platform}`);
           document.getElementById(`${platform}_channels`).appendChild(card);
         }
 
         async function performHealthCheck(endpoint_id) {
           try {
-            const response = await fetch(`https://api.astroid.cc/healthcheck/${endpoint_id}?token=${token}`);
+            const response = await fetch(`https://api.astroid.cc/channel/name/${platform}?id=${channelId}&token=${token}`);
             const data = await response.json();
             console.log(data);
             document.getElementById("health_message").innerText = data.message;
@@ -255,10 +296,9 @@
 
         document.getElementById("loading-state").innerText = "Loading channels...";
 
-        const platforms = ["discord", "guilded", "revolt", "nerimity"];
+        const platforms = ["discord", "revolt", "nerimity"];
         let totalChannels = 0;
         let loadedChannels = 0;
-
         platforms.forEach(platform => {
           totalChannels += data.config.channels[platform].length;
         });
@@ -266,6 +306,7 @@
         const channelPromises = platforms.map(async (platform) => {
           for (const channel of data.config.channels[platform]) {
             const name = await getChannelNameById(channel, platform);
+            console.info(`Loaded channel: ${name} (${channel}) on ${platform}`);
             await createChannelCard(name, channel, platform);
             loadedChannels++;
             document.getElementById("loading-state").innerText = `Loading channels... (${loadedChannels}/${totalChannels})`;
@@ -273,6 +314,14 @@
         });
         await Promise.all(channelPromises);
         console.info("All channels loaded!");
+        
+
+        document.getElementById("loading-state").innerText = "Loading blacklist...";
+
+
+        data.config.blacklist.forEach(addBlacklistWordButton);
+
+
         document.getElementById("loader").style.display = "none";
         document.querySelector(".container").style.display = "block";
 
@@ -285,41 +334,36 @@
         }
       });
   </script>
-  <script>
-    async function openEditModal(btn) {
-      var modal = document.getElementById("edit-popup");
-      modal.classList.remove("hidden");
-      document.getElementById("filter").classList.remove("hidden");
-      var platform = btn.parentElement.parentElement.id.split("_")[0];
-      var channel_id = btn.parentElement.querySelector(".text-sm.text-gray-400").innerText.split(": ")[1];
-      const endpoint_data = JSON.parse(localStorage.getItem("config"));
-      const discord_channels = endpoint_data.channels.discord;
-      const guilded_channels = endpoint_data.channels.guilded;
-      const revolt_channels = endpoint_data.channels.revolt;
-      const nerimity_channels = endpoint_data.channels.nerimity;
-      const discord_webhooks = endpoint_data.webhooks.discord;
-      const guilded_webhooks = endpoint_data.webhooks.guilded;
-      var this_index = endpoint_data.channels[platform].indexOf(channel_id);
-      document.getElementById("popup-channel-id").innerText = channel_id;
-      document.getElementById("popup-platform").innerText = platform;
-      document.getElementById("popup-channel-name").innerText = await getChannelNameById(channel_id, platform);
+    <script>
+      let originalValues = {};
+
+      async function openEditModal(btn) {
+        var modal = document.getElementById("edit-popup");
+        modal.classList.remove("hidden");
+        document.getElementById("filter").classList.remove("hidden");
+        var platform = btn.parentElement.parentElement.id.split("_")[0];
+        var channel_id = btn.parentElement.querySelector(".text-sm.text-gray-400").innerText.split(": ")[1];
+        const endpoint_data = JSON.parse(localStorage.getItem("config"));
+        const discord_channels = endpoint_data.channels.discord;
+        const revolt_channels = endpoint_data.channels.revolt;
+        const nerimity_channels = endpoint_data.channels.nerimity;
+        const discord_webhooks = endpoint_data.webhooks.discord;
+        var this_index = endpoint_data.channels[platform].indexOf(channel_id);
+        document.getElementById("popup-channel-id").innerText = channel_id;
+        document.getElementById("popup-platform").innerText = platform;
+        document.getElementById("popup-channel-name").innerText = await getChannelNameById(channel_id, platform);
 
       try {
         document.getElementById("discord_channel_id").value = discord_channels[this_index];
       } catch {
         document.getElementById("discord_channel_id").value = "No channel";
-      }
-      try {
-        document.getElementById("guilded_channel_id").value = guilded_channels[this_index];
-      } catch {
-        document.getElementById("guilded_channel_id").value = "No channel";
-      }
-      //try {
-      //document.getElementById("revolt_channel_id").value = revolt_channels[this_index];
-      //} catch {
-      //document.getElementById("revolt_channel_id").value = "No channel";
-      //}
-      try {
+        }
+        //try {
+        //document.getElementById("revolt_channel_id").value = revolt_channels[this_index];
+        //} catch {
+        //document.getElementById("revolt_channel_id").value = "No channel";
+        //}
+        try {
         document.getElementById("nerimity_channel_id").value = nerimity_channels[this_index];
       } catch {
         document.getElementById("nerimity_channel_id").value = "No channel";
@@ -329,36 +373,118 @@
         document.getElementById("discord_webhook_url").value = discord_webhooks[this_index];
       } catch {
         document.getElementById("discord_webhook_url").value = "No webhook";
-      }
-      try {
-        document.getElementById("guilded_webhook_url").value = guilded_webhooks[this_index];
-      } catch {
-        document.getElementById("guilded_webhook_url").value = "No webhook";
+        }
+
+        originalValues = {
+          discord_channel_id: document.getElementById("discord_channel_id").value,
+          discord_webhook_url: document.getElementById("discord_webhook_url").value,
+          nerimity_channel_id: document.getElementById("nerimity_channel_id").value,
+        };
       }
 
-    }
-
-    function closeEditModal() {
-      document.getElementById("edit-popup").classList.add("hidden");
-      document.getElementById("filter").classList.add("hidden");
-    }
-
-    async function getChannelNameById(id, platform) {
-      if (platform == "revolt") {
-        return id;
+      function closeEditModal() {
+        document.getElementById("edit-popup").classList.add("hidden");
+        document.getElementById("filter").classList.add("hidden");
       }
-      try {
-        const response = await fetch(
-          `https://api.astroid.cc/channel/name/${platform}?id=${id}&token=${token}`
-        );
-        const data = await response.json();
-        return data || `Unknown Channel`;
-      } catch (error) {
-        console.error("Error fetching channel name:", error);
-        return `Unknown Channel (${id})`;
+
+      const PLACEHOLDER_VALUES = ["No channel", "No webhook"];
+
+      function realValue(value) {
+        return value && !PLACEHOLDER_VALUES.includes(value) ? value : null;
       }
-    }
-  </script>
+
+      const CHANNEL_FIELDS = [
+        { key: "discord_channel_id", section: "channels", platform: "discord" },
+        { key: "discord_webhook_url", section: "webhooks", platform: "discord" },
+        { key: "nerimity_channel_id", section: "channels", platform: "nerimity" },
+      ];
+
+      function addToConfigBody(body, section, platform, value) {
+        body[section] = body[section] || {};
+        body[section][platform] = body[section][platform] || [];
+        body[section][platform].push(value);
+      }
+
+      async function saveEditModal() {
+        const removeBody = {};
+        const addBody = {};
+
+        for (const field of CHANNEL_FIELDS) {
+          const oldReal = realValue(originalValues[field.key]);
+          const newReal = realValue(document.getElementById(field.key).value.trim());
+          if (oldReal === newReal) continue;
+
+          if (oldReal) addToConfigBody(removeBody, field.section, field.platform, oldReal);
+          if (newReal) addToConfigBody(addBody, field.section, field.platform, newReal);
+        }
+
+        try {
+          if (Object.keys(removeBody).length > 0) {
+            await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(removeBody),
+            });
+          }
+          if (Object.keys(addBody).length > 0) {
+            await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(addBody),
+            });
+          }
+        } catch (error) {
+          console.error("Error saving channel edits:", error);
+        }
+
+        closeEditModal();
+        location.reload();
+      }
+
+      async function deleteEditModal() {
+        const removeBody = {};
+        for (const field of CHANNEL_FIELDS) {
+          const value = realValue(originalValues[field.key]);
+          if (value) addToConfigBody(removeBody, field.section, field.platform, value);
+        }
+
+        if (Object.keys(removeBody).length === 0) {
+          closeEditModal();
+          return;
+        }
+
+        if (!confirm("Delete this channel group? This cannot be undone.")) return;
+
+        try {
+          await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(removeBody),
+          });
+        } catch (error) {
+          console.error("Error deleting channel group:", error);
+        }
+
+        closeEditModal();
+        location.reload();
+      }
+
+      async function getChannelNameById(id, platform) {
+        if (platform == "revolt") {
+          return id;
+        }
+        try {
+          const response = await fetch(
+        `https://api.astroid.cc/channel/name/${platform}?id=${id}&token=${token}`
+          );
+          const data = await response.json();
+          return data || `Unknown Channel`;
+        } catch (error) {
+          console.error("Error fetching channel name:", error);
+          return `Unknown Channel (${id})`;
+        }
+      }
+      </script>
 
 </body>
 
