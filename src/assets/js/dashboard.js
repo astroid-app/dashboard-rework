@@ -1,0 +1,974 @@
+/*
+ * Astroid Orbit Hub dashboard
+ *
+ * API notes (https://docs.astroid.cc/api):
+ *  - GET    /{endpointId}?token=          -> { config, meta }
+ *  - POST   /{endpointId}/config?token=   -> partial config; list values are APPENDED, scalars replaced
+ *  - DELETE /{endpointId}/config?token=   -> partial config; listed list values are REMOVED
+ *  - GET    /healthcheck/{endpointId}, POST /healthcheck/{endpointId}/repair
+ *  - GET    /channel/name/{platform}?id=  (public, no token)
+ *
+ * Bridges are paired BY POSITION: channels.discord[i] <-> channels.nerimity[i] <-> ...
+ * Because POST appends, every change to a list is applied as "DELETE all old values,
+ * then POST the complete new list" so that positions (and therefore pairings) survive.
+ */
+(() => {
+  "use strict";
+
+  const API = "https://api.astroid.cc";
+  const token = localStorage.getItem("token");
+  const endpointId = localStorage.getItem("endpoint_id");
+
+  const PLATFORMS = [
+    { key: "discord", label: "Discord", icon: "fab fa-discord", lookup: true, idPattern: /^\d{15,21}$/, idHint: "a numeric Discord ID" },
+    { key: "guilded", label: "Guilded", icon: "fab fa-guilded", lookup: false, idPattern: /^[0-9a-f-]{8,36}$/i, idHint: "a Guilded channel UUID" },
+    { key: "revolt", label: "Stoat (Revolt)", icon: "fas fa-comments", lookup: true, idPattern: /^[0-9A-HJKMNP-TV-Z]{26}$/i, idHint: "a 26-character Stoat/Revolt ID" },
+    { key: "nerimity", label: "Nerimity", img: "/nerimity.png", lookup: true, idPattern: /^\d{5,21}$/, idHint: "a numeric Nerimity ID" },
+  ];
+  const PLATFORM_KEYS = PLATFORMS.map((p) => p.key);
+  const PLATFORM_BY_KEY = Object.fromEntries(PLATFORMS.map((p) => [p.key, p]));
+
+  // Config schema, used for the type check before anything is sent.
+  const SCHEMA = {
+    "allowed-ids": "string[]",
+    blacklist: "string[]",
+    channels: "platform-lists",
+    emoji_filtering: "boolean",
+    emojis: "emoji[]",
+    isbeta: "boolean",
+    logs: "platform-strings",
+    "self-user": "boolean",
+    webhooks: "platform-lists",
+  };
+  const TOP_LIST_KEYS = ["allowed-ids", "blacklist"];
+  const NESTED_LIST_KEYS = ["channels", "webhooks"];
+  const SCALAR_KEYS = ["emoji_filtering", "isbeta", "self-user"];
+
+  const state = {
+    config: null, meta: null, busy: false, typeDrift: [],
+    firstRender: true, // stagger cards in only on the first render
+    highlight: null, // bridge index to flash after the next render
+    newChips: new Set(), // chip values to zoom in after the next render
+  };
+  const nameCache = new Map();
+
+  // ---------------------------------------------------------------- helpers
+  const $ = (id) => document.getElementById(id);
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+
+  function platformIcon(p, extra = "") {
+    return p.img
+      ? el("img", { src: p.img, alt: "", class: `inline-block h-4 w-4 align-[-2px] ${extra}` })
+      : el("i", { class: `${p.icon} w-4 text-center ${extra}` });
+  }
+
+  function toast(message, kind = "info", timeout = 5000) {
+    const colors = {
+      info: "bg-gray-800 border-blue-400",
+      success: "bg-gray-800 border-green-500",
+      warning: "bg-gray-800 border-yellow-500",
+      error: "bg-gray-800 border-red-500",
+    };
+    const icons = { info: "fa-info-circle text-blue-300", success: "fa-check-circle text-green-400", warning: "fa-exclamation-triangle text-yellow-400", error: "fa-times-circle text-red-400" };
+    const dismiss = () => {
+      if (t.classList.contains("toast-out")) return;
+      t.classList.add("toast-out");
+      setTimeout(() => t.remove(), 230);
+    };
+    const t = el("div", { class: `toast-in pointer-events-auto flex items-start gap-3 rounded-md border-l-4 ${colors[kind]} px-4 py-3 shadow-lg text-sm` },
+      el("i", { class: `fas ${icons[kind]} mt-0.5` }),
+      el("span", { class: "flex-1 whitespace-pre-line", text: message }),
+      el("button", { class: "text-gray-400 hover:text-white", "aria-label": "Dismiss", onclick: dismiss }, el("i", { class: "fas fa-times" })));
+    $("toasts").append(t);
+    if (timeout) setTimeout(dismiss, timeout);
+  }
+
+  /** Replays a one-shot animation class on an element. */
+  function replay(node, cls) {
+    if (!node) return;
+    node.classList.remove(cls);
+    void node.offsetWidth; // force reflow so the animation restarts
+    node.classList.add(cls);
+  }
+
+  // -------------------------------------------------------------------- api
+  class ApiError extends Error {
+    constructor(message, status, details) {
+      super(message);
+      this.status = status;
+      this.details = details;
+    }
+  }
+
+  async function api(path, { method = "GET", body, auth = true, query = {} } = {}) {
+    const url = new URL(API + path);
+    if (auth) url.searchParams.set("token", token);
+    for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+    const res = await fetch(url, {
+      method,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    const text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!res.ok) {
+      const msg = (data && data.message) || `Request failed (${res.status})`;
+      throw new ApiError(msg, res.status, data && data.details);
+    }
+    return data;
+  }
+
+  function describeApiError(err) {
+    let msg = err.message || String(err);
+    if (Array.isArray(err.details) && err.details.length) {
+      msg += "\n" + err.details.map((d) => "• " + (typeof d === "string" ? d : JSON.stringify(d))).join("\n");
+    }
+    return msg;
+  }
+
+  async function getChannelName(platform, id) {
+    if (!id) return null;
+    if (!PLATFORM_BY_KEY[platform]?.lookup) return null;
+    const key = `${platform}:${id}`;
+    if (!nameCache.has(key)) {
+      nameCache.set(key, api(`/channel/name/${platform}`, { auth: false, query: { id } })
+        .then((d) => (typeof d === "string" && d ? d : null))
+        .catch(() => null));
+    }
+    return nameCache.get(key);
+  }
+
+  // ---------------------------------------------------------- normalization
+  /**
+   * Fill in missing platform keys so the UI and diffing always see the same shape.
+   * The API has been seen storing booleans as the strings "true"/"false" even when a real
+   * JSON boolean was sent. Those are read back as booleans; their keys are pushed to `drift`
+   * so the next save re-sends them as proper booleans.
+   */
+  function normalizeConfig(raw, drift = null) {
+    const c = clone(raw || {});
+    for (const k of TOP_LIST_KEYS) if (!Array.isArray(c[k])) c[k] = [];
+    if (!Array.isArray(c.emojis)) c.emojis = [];
+    for (const k of SCALAR_KEYS) {
+      const v = c[k];
+      if (typeof v === "string" && /^(true|false)$/i.test(v.trim())) {
+        c[k] = v.trim().toLowerCase() === "true";
+        if (drift) drift.push(k);
+      } else if (typeof v !== "boolean") {
+        c[k] = false;
+      }
+    }
+    for (const k of NESTED_LIST_KEYS) {
+      if (!isPlainObject(c[k])) c[k] = {};
+      for (const p of PLATFORM_KEYS) if (!Array.isArray(c[k][p])) c[k][p] = [];
+    }
+    if (!isPlainObject(c.logs)) c.logs = {};
+    for (const p of PLATFORM_KEYS) if (c.logs[p] === undefined) c.logs[p] = null;
+    return c;
+  }
+
+  function trimTrailingEmpty(list) {
+    while (list.length && (list[list.length - 1] === "" || list[list.length - 1] == null)) list.pop();
+    return list;
+  }
+
+  function setAt(list, index, value) {
+    while (list.length < index) list.push("");
+    list[index] = value;
+    return trimTrailingEmpty(list);
+  }
+
+  // ------------------------------------------------------------ type check
+  /**
+   * Validates a full config object. Returns { errors: [], warnings: [] }.
+   * Errors block sending; warnings must be acknowledged.
+   */
+  function validateConfig(cfg) {
+    const errors = [];
+    const warnings = [];
+    const err = (path, msg) => errors.push({ path, msg });
+    const warn = (path, msg) => warnings.push({ path, msg });
+    const typeName = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
+
+    if (!isPlainObject(cfg)) {
+      err("$", `The config must be a JSON object, got ${typeName(cfg)}.`);
+      return { errors, warnings };
+    }
+
+    for (const key of Object.keys(cfg)) {
+      if (!(key in SCHEMA)) err(key, `Unknown key "${key}". Allowed keys: ${Object.keys(SCHEMA).join(", ")}.`);
+    }
+    for (const key of Object.keys(SCHEMA)) {
+      if (!(key in cfg)) err(key, `Missing key "${key}". Keep every key; set lists to [] to empty them.`);
+    }
+
+    const checkStringArray = (path, v, { allowEmpty = false } = {}) => {
+      if (!Array.isArray(v)) { err(path, `Expected an array of strings, got ${typeName(v)}.`); return false; }
+      v.forEach((item, i) => {
+        if (typeof item !== "string") err(`${path}[${i}]`, `Expected a string, got ${typeName(item)}${typeof item === "number" ? " (IDs must be quoted, numbers lose precision)" : ""}.`);
+        else if (!allowEmpty && item.trim() === "") err(`${path}[${i}]`, "Empty strings are not allowed here.");
+        else if (item !== item.trim()) warn(`${path}[${i}]`, "Value has leading/trailing whitespace.");
+      });
+      return true;
+    };
+    const checkDuplicates = (path, list, asError) => {
+      const seen = new Set();
+      list.forEach((item, i) => {
+        if (typeof item !== "string" || item === "") return;
+        if (seen.has(item)) (asError ? err : warn)(`${path}[${i}]`, `Duplicate value "${item}".`);
+        seen.add(item);
+      });
+    };
+
+    for (const key of TOP_LIST_KEYS) {
+      if (key in cfg && checkStringArray(key, cfg[key])) checkDuplicates(key, cfg[key], false);
+    }
+
+    for (const key of SCALAR_KEYS) {
+      if (key in cfg && typeof cfg[key] !== "boolean") err(key, `Expected true or false, got ${typeName(cfg[key])}${typeof cfg[key] === "string" ? " (remove the quotes)" : ""}.`);
+    }
+    if (cfg["self-user"] === true && state.config && state.config["self-user"] !== true) {
+      warn("self-user", "Turning on self-user means the Astroid API stops bridging messages for this endpoint. You'll have to handle bridging yourself.");
+    }
+    if (cfg.isbeta === false) warn("isbeta", "Orbit Hub currently only accepts beta endpoints. Setting isbeta to false will lock you out of this dashboard.");
+
+    for (const key of NESTED_LIST_KEYS) {
+      const obj = cfg[key];
+      if (!(key in cfg)) continue;
+      if (!isPlainObject(obj)) { err(key, `Expected an object with one list per platform, got ${typeName(obj)}.`); continue; }
+      for (const p of Object.keys(obj)) {
+        if (!PLATFORM_BY_KEY[p]) err(`${key}.${p}`, `Unknown platform "${p}". Allowed: ${PLATFORM_KEYS.join(", ")}.`);
+      }
+      for (const p of PLATFORM_KEYS) {
+        if (!(p in obj)) { err(`${key}.${p}`, `Missing platform "${p}". Use [] if it is not used.`); continue; }
+        if (!checkStringArray(`${key}.${p}`, obj[p], { allowEmpty: true })) continue;
+        checkDuplicates(`${key}.${p}`, obj[p], key === "channels");
+        if (obj[p].length && obj[p][obj[p].length - 1] === "") warn(`${key}.${p}`, "Trailing empty entries will be removed before sending.");
+      }
+    }
+
+    // Cross-checks between channels and webhooks
+    if (isPlainObject(cfg.channels) && isPlainObject(cfg.webhooks)) {
+      for (const p of PLATFORM_KEYS) {
+        const ch = Array.isArray(cfg.channels[p]) ? cfg.channels[p] : [];
+        const wh = Array.isArray(cfg.webhooks[p]) ? cfg.webhooks[p] : [];
+        const meta = PLATFORM_BY_KEY[p];
+        ch.forEach((id, i) => {
+          if (typeof id === "string" && id && !meta.idPattern.test(id)) warn(`channels.${p}[${i}]`, `"${id}" doesn't look like ${meta.idHint}.`);
+        });
+        wh.forEach((url, i) => {
+          if (typeof url !== "string" || url === "") return;
+          if (!/^https:\/\/\S+$/.test(url)) err(`webhooks.${p}[${i}]`, "Webhook must be an https:// URL.");
+          if (!ch[i]) warn(`webhooks.${p}[${i}]`, `There's a webhook at position ${i} but no ${meta.label} channel at that position.`);
+        });
+      }
+    }
+
+    if ("logs" in cfg) {
+      if (!isPlainObject(cfg.logs)) err("logs", `Expected an object, got ${typeName(cfg.logs)}.`);
+      else {
+        for (const [p, v] of Object.entries(cfg.logs)) {
+          if (!PLATFORM_BY_KEY[p]) err(`logs.${p}`, `Unknown platform "${p}".`);
+          else if (v !== null && typeof v !== "string") err(`logs.${p}`, `Expected a channel ID string or null, got ${typeName(v)}.`);
+        }
+      }
+    }
+
+    if ("emojis" in cfg) {
+      if (!Array.isArray(cfg.emojis)) err("emojis", `Expected an array of emoji mappings, got ${typeName(cfg.emojis)}.`);
+      else cfg.emojis.forEach((m, i) => {
+        if (!isPlainObject(m)) { err(`emojis[${i}]`, `Expected an object like {"discord": "<:name:id>"}, got ${typeName(m)}.`); return; }
+        for (const [p, v] of Object.entries(m)) {
+          if (!PLATFORM_BY_KEY[p]) err(`emojis[${i}].${p}`, `Unknown platform "${p}".`);
+          else if (typeof v !== "string") err(`emojis[${i}].${p}`, `Expected a string, got ${typeName(v)}.`);
+        }
+      });
+    }
+
+    return { errors, warnings };
+  }
+
+  // ------------------------------------------------------ diff / apply plan
+  /** Turns (old config, new config) into the DELETE + POST bodies that produce `next` on the server. */
+  function planChanges(prev, next, forceScalars = []) {
+    const del = {};
+    const post = {};
+    const changes = [];
+
+    for (const key of SCALAR_KEYS) {
+      if (prev[key] !== next[key]) {
+        post[key] = next[key];
+        changes.push(`${key}: ${prev[key]} → ${next[key]}`);
+      } else if (forceScalars.includes(key)) {
+        // Value is right but the server holds it as text; re-send as a real boolean.
+        post[key] = next[key];
+        changes.push(`${key}: "${next[key]}" (text) → ${next[key]} (boolean)`);
+      }
+    }
+    for (const p of PLATFORM_KEYS) {
+      // "" and null both mean "no log channel" (the API's default is "").
+      const a = prev.logs[p] ?? null;
+      const b = next.logs[p] ?? null;
+      if ((a || null) !== (b || null)) {
+        (post.logs ||= {})[p] = b;
+        changes.push(`logs.${p}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+      }
+    }
+
+    const show = (v) => (v === "" || v === undefined ? "(empty)" : typeof v === "string" ? v : JSON.stringify(v));
+    const diffList = (label, a, b, put) => {
+      if (sameJson(a, b)) return;
+      put(a, b);
+      const parts = [];
+      const aJson = a.map((v) => JSON.stringify(v));
+      const bJson = b.map((v) => JSON.stringify(v));
+      const added = b.filter((v, i) => !aJson.includes(bJson[i]));
+      const removed = a.filter((v, i) => !bJson.includes(aJson[i]));
+      if (a.length === b.length && !added.length && !removed.length) parts.push("reordered (bridge pairings change!)");
+      else if (a.length === b.length && label.includes(".")) {
+        // Same length positional list: show per-position edits.
+        a.forEach((v, i) => { if (aJson[i] !== bJson[i]) parts.push(`#${i + 1}: ${show(v)} → ${show(b[i])}`); });
+      } else {
+        if (added.length) parts.push("+ " + added.map(show).join(", "));
+        if (removed.length) parts.push("− " + removed.map(show).join(", "));
+        if (a.length !== b.length && label.includes(".")) parts.push(`${a.length} → ${b.length} entries`);
+      }
+      changes.push(`${label}: ${parts.join("; ")}`);
+    };
+
+    for (const key of [...TOP_LIST_KEYS, "emojis"]) {
+      diffList(key, prev[key], next[key], (a, b) => {
+        if (a.length) del[key] = a;
+        if (b.length) post[key] = b;
+      });
+    }
+    for (const key of NESTED_LIST_KEYS) {
+      for (const p of PLATFORM_KEYS) {
+        diffList(`${key}.${p}`, prev[key][p], next[key][p], (a, b) => {
+          if (a.length) (del[key] ||= {})[p] = a;
+          if (b.length) (post[key] ||= {})[p] = b;
+        });
+      }
+    }
+    return { del, post, changes };
+  }
+
+  /** Prepares a user-supplied config: trims whitespace and trailing empty slots. */
+  function cleanConfig(cfg) {
+    const c = normalizeConfig(cfg);
+    for (const k of TOP_LIST_KEYS) c[k] = c[k].map((s) => s.trim());
+    for (const k of NESTED_LIST_KEYS) for (const p of PLATFORM_KEYS) c[k][p] = trimTrailingEmpty(c[k][p].map((s) => (typeof s === "string" ? s.trim() : s)));
+    for (const p of PLATFORM_KEYS) if (typeof c.logs[p] === "string") c.logs[p] = c.logs[p].trim();
+    return c;
+  }
+
+  /**
+   * Validates and applies a full new config. Returns true on success.
+   * Every save in the dashboard goes through here.
+   */
+  async function applyConfig(nextRaw, { successMessage = "Config saved." } = {}) {
+    if (state.busy) { toast("Another save is still running.", "warning"); return false; }
+    const next = cleanConfig(nextRaw);
+    const { errors } = validateConfig(next);
+    if (errors.length) {
+      toast("Not saved, the config failed the type check:\n" + errors.slice(0, 6).map((e) => `• ${e.path}: ${e.msg}`).join("\n"), "error", 10000);
+      return false;
+    }
+    const prev = state.config;
+    const plan = planChanges(prev, next, state.typeDrift);
+    if (!plan.changes.length) { toast("Nothing changed.", "info", 2500); return true; }
+
+    setBusy(true);
+    let deleted = false;
+    try {
+      if (Object.keys(plan.del).length) {
+        await api(`/${endpointId}/config`, { method: "DELETE", body: plan.del });
+        deleted = true;
+      }
+      if (Object.keys(plan.post).length) {
+        await api(`/${endpointId}/config`, { method: "POST", body: plan.post });
+      }
+    } catch (e) {
+      let msg = "Saving failed: " + describeApiError(e);
+      if (deleted) {
+        // Lists were already cleared; put the previous values back so nothing is lost.
+        try {
+          await api(`/${endpointId}/config`, { method: "POST", body: plan.del });
+          msg += "\nThe previous values were restored.";
+        } catch (e2) {
+          msg += "\n⚠ Restoring the previous values ALSO failed (" + describeApiError(e2) + "). Check the config in the JSON editor.";
+        }
+      }
+      state.highlight = null; // don't flash a card for a save that failed
+      state.newChips.clear();
+      await reload({ quiet: true });
+      setBusy(false);
+      toast(msg, "error", 0);
+      return false;
+    }
+
+    await reload({ quiet: true });
+    setBusy(false);
+
+    // Verify the server stored exactly what we intended (positions matter for bridges).
+    const stored = state.config;
+    const mismatch = planChanges(stored, next).changes;
+    const sentBooleans = SCALAR_KEYS.filter((k) => typeof plan.post[k] === "boolean");
+    const stillText = sentBooleans.filter((k) => state.typeDrift.includes(k));
+    if (stillText.length) {
+      toast(`Saved, but the API stored ${stillText.join(", ")} as text ("true"/"false") although a real JSON boolean was sent. That's a bug on the API side. The dashboard keeps reading it correctly.`, "warning", 0);
+    } else if (mismatch.length) {
+      toast("Saved, but the server's config differs from what was sent:\n" + mismatch.map((c) => "• " + c).join("\n") + "\nOpen the JSON editor to review.", "warning", 0);
+    } else {
+      toast(successMessage, "success");
+    }
+    return true;
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    document.querySelectorAll("[data-save]").forEach((b) => { b.disabled = busy; b.classList.toggle("opacity-50", busy); });
+    $("busy_indicator").classList.toggle("hidden", !busy);
+    if (!busy) $("json_send").disabled = !$("json_send_ack").checked;
+  }
+
+  // --------------------------------------------------------------- loading
+  async function reload({ quiet = false } = {}) {
+    try {
+      const data = await api(`/${endpointId}`);
+      const drift = [];
+      state.config = normalizeConfig(data && data.config, drift);
+      state.typeDrift = drift;
+      state.meta = data && data.meta;
+      localStorage.setItem("config", JSON.stringify(state.config));
+      render();
+      return true;
+    } catch (e) {
+      if (!quiet) throw e;
+      toast("Couldn't reload the config: " + describeApiError(e), "error");
+      return false;
+    }
+  }
+
+  async function healthCheck() {
+    const msg = $("health_message");
+    const ping = $("endpoint_status_ping");
+    const pulse = $("endpoint_status_pulse");
+    const setColor = (c) => {
+      for (const node of [ping, pulse]) {
+        node.classList.remove("bg-red-500", "bg-orange-500", "bg-green-500", "bg-gray-500");
+        node.classList.add(c);
+      }
+    };
+    setColor("bg-gray-500");
+    msg.textContent = "Checking…";
+    try {
+      const d = await api(`/healthcheck/${endpointId}`);
+      msg.textContent = (d && d.message) || "Endpoint is healthy";
+      setColor("bg-green-500");
+      $("repair_btn").classList.add("hidden");
+    } catch (e) {
+      msg.textContent = e.message || "Endpoint is not healthy";
+      setColor("bg-red-500");
+      $("repair_btn").classList.remove("hidden");
+    }
+  }
+
+  async function repairEndpoint() {
+    if (!confirm("Run the endpoint repair? This adds any missing config keys with default values. Existing values are kept.")) return;
+    try {
+      const d = await api(`/healthcheck/${endpointId}/repair`, { method: "POST" });
+      toast((d && d.message) || "Repair initiated.", "success");
+      await reload({ quiet: true });
+      healthCheck();
+    } catch (e) {
+      toast("Repair failed: " + describeApiError(e), "error");
+    }
+  }
+
+  // ---------------------------------------------------------------- render
+  function bridgeCount(cfg) {
+    return Math.max(0, ...PLATFORM_KEYS.map((p) => cfg.channels[p].length));
+  }
+
+  function render() {
+    const cfg = state.config;
+    $("endpoint_label").textContent = endpointId;
+    $("beta_badge").classList.toggle("hidden", !cfg.isbeta);
+    renderBridges(cfg);
+    renderChips("blacklisted-words", cfg.blacklist, "blacklist", "No blacklisted words yet.");
+    renderChips("allowed-ids-list", cfg["allowed-ids"], "allowed-ids", "No allowed IDs. Messages from bots and webhooks are not bridged.");
+    state.newChips.clear();
+    $("opt_emoji_filtering").checked = cfg.emoji_filtering;
+    $("opt_self_user").checked = cfg["self-user"];
+    $("self_user_banner").classList.toggle("hidden", !cfg["self-user"]);
+    $("emoji_count").textContent = String(cfg.emojis.length);
+    $("type_drift").classList.toggle("hidden", !state.typeDrift.length);
+    $("type_drift_text").textContent = state.typeDrift.length
+      ? `The API returned ${state.typeDrift.join(", ")} as text instead of true/false.`
+      : "";
+    renderLogs(cfg);
+  }
+
+  function renderBridges(cfg) {
+    const wrap = $("bridges");
+    wrap.replaceChildren();
+    const n = bridgeCount(cfg);
+    $("bridge_count").textContent = n === 1 ? "1 bridge" : `${n} bridges`;
+
+    if (n === 0) {
+      state.firstRender = false;
+      wrap.append(el("div", { class: "card-in col-span-full rounded-lg border border-dashed border-gray-600 p-8 text-center text-gray-400" },
+        el("p", { class: "mb-3", text: "No bridges yet. A bridge links one channel on each platform." }),
+        el("button", { class: "rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-800", onclick: () => openBridgeModal(null) },
+          el("i", { class: "fas fa-plus pr-2" }), "Add your first bridge")));
+      return;
+    }
+
+    for (let i = 0; i < n; i++) {
+      const rows = PLATFORMS.map((p) => {
+        const id = cfg.channels[p.key][i] || "";
+        const hook = cfg.webhooks[p.key][i] || "";
+        const nameEl = el("span", { class: `font-medium truncate ${id && p.lookup ? "animate-pulse text-gray-400" : ""}`, text: id ? (p.lookup ? "Loading…" : "Channel") : "Not linked" });
+        if (!id) nameEl.className = "italic text-gray-500";
+        else getChannelName(p.key, id).then((name) => {
+          nameEl.textContent = name ? `#${name}` : (p.lookup ? "Unknown channel" : "Channel");
+          nameEl.className = "font-medium truncate animate-fade animate-duration-300";
+        });
+        return el("div", { class: `flex items-start gap-2 py-1.5 ${id ? "" : "opacity-60"}` },
+          el("span", { class: "mt-0.5 text-gray-300", title: p.label }, platformIcon(p)),
+          el("div", { class: "min-w-0 flex-1" },
+            el("div", { class: "flex items-center gap-2 text-sm" }, nameEl,
+              hook ? el("i", { class: "fas fa-link text-xs text-green-400", title: "Webhook configured" }) : null),
+            id ? el("div", { class: "truncate font-mono text-xs text-gray-400", title: id, text: id }) : null));
+      });
+      const linked = PLATFORM_KEYS.filter((p) => cfg.channels[p][i]).length;
+      const animClass = state.firstRender ? "card-in" : state.highlight === i ? "flash" : "";
+      const card = el("div", {
+        "data-bridge": i,
+        class: `${animClass} flex flex-col rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg transition duration-200 hover:-translate-y-1 hover:border-blue-500/60 hover:shadow-xl hover:shadow-blue-900/30`,
+        style: state.firstRender ? `animation-delay: ${100 + i * 70}ms;` : undefined,
+      },
+        el("div", { class: "mb-2 flex items-center justify-between" },
+          el("h3", { class: "font-semibold", text: `Bridge #${i + 1}` }),
+          linked < 2 ? el("span", { class: "rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs text-yellow-300 ring-1 ring-inset ring-yellow-500/30", title: "A bridge needs at least two platforms to relay messages", text: "Only 1 platform" }) : null),
+        el("div", { class: "flex-1 divide-y divide-gray-700" }, rows),
+        el("div", { class: "mt-3 flex gap-2" },
+          el("button", { class: "flex-1 rounded-md bg-blue-900 px-3 py-1.5 text-sm font-semibold text-blue-300 hover:bg-blue-800", onclick: () => openBridgeModal(i) },
+            el("i", { class: "fas fa-pen pr-2" }), "Edit"),
+          el("button", { "data-save": true, class: "rounded-md bg-gray-700 px-3 py-1.5 text-sm text-red-300 hover:bg-red-800 hover:text-white", title: "Delete bridge", "aria-label": `Delete bridge ${i + 1}`, onclick: () => deleteBridge(i) },
+            el("i", { class: "fas fa-trash" }))));
+      wrap.append(card);
+    }
+    state.firstRender = false;
+    state.highlight = null;
+  }
+
+  function renderChips(containerId, list, key, emptyText) {
+    const c = $(containerId);
+    c.replaceChildren();
+    if (!list.length) { c.append(el("p", { class: "text-sm italic text-gray-400", text: emptyText })); return; }
+    for (const value of list) {
+      c.append(el("button", {
+        "data-save": true,
+        class: `${state.newChips.has(value) ? "chip-in " : ""}group inline-flex items-center gap-2 rounded-md bg-blue-900 px-3 py-1 text-sm font-semibold text-blue-300 hover:bg-red-800 hover:text-white`,
+        title: "Click to remove",
+        onclick: (e) => {
+          const chip = e.currentTarget;
+          chip.classList.add("chip-out");
+          const next = clone(state.config);
+          next[key] = next[key].filter((v) => v !== value);
+          applyConfig(next, { successMessage: `Removed "${value}".` }).then((ok) => { if (!ok) chip.classList.remove("chip-out"); });
+        },
+      }, value, el("i", { class: "fas fa-times text-xs opacity-60 group-hover:opacity-100" })));
+    }
+  }
+
+  function renderLogs(cfg) {
+    const wrap = $("logs_fields");
+    wrap.replaceChildren();
+    for (const p of PLATFORMS) {
+      wrap.append(el("label", { class: "block" },
+        el("span", { class: "mb-1 flex items-center gap-2 text-sm text-gray-300" }, platformIcon(p), p.label),
+        el("input", { type: "text", id: `log_${p.key}`, value: cfg.logs[p.key] || "", placeholder: "No log channel", autocomplete: "off", spellcheck: "false",
+          class: "block w-full rounded-md border border-gray-600 bg-gray-700 p-2 font-mono text-sm text-white focus:border-blue-500 focus:outline-none" })));
+    }
+  }
+
+  // ---------------------------------------------------------- bridge modal
+  let editingIndex = null;
+
+  function openModal(id) {
+    const m = $(id);
+    m.classList.remove("is-closing", "hidden");
+    const first = m.querySelector("input:not(.sr-only), textarea, button");
+    if (first) setTimeout(() => first.focus(), 50);
+  }
+  function closeModal(id) {
+    const m = $(id);
+    if (m.classList.contains("hidden") || m.classList.contains("is-closing")) return;
+    m.classList.add("is-closing");
+    setTimeout(() => {
+      if (!m.classList.contains("is-closing")) return; // re-opened meanwhile
+      m.classList.add("hidden");
+      m.classList.remove("is-closing");
+    }, 170);
+  }
+
+  function openBridgeModal(index) {
+    editingIndex = index;
+    const cfg = state.config;
+    $("bridge_modal_title").textContent = index === null ? "Add bridge" : `Edit bridge #${index + 1}`;
+    $("bridge_errors").replaceChildren();
+    $("bridge_errors").classList.add("hidden");
+    const wrap = $("bridge_fields");
+    wrap.replaceChildren();
+    for (const p of PLATFORMS) {
+      const id = index === null ? "" : cfg.channels[p.key][index] || "";
+      const hook = index === null ? "" : cfg.webhooks[p.key][index] || "";
+      const nameHint = el("span", { class: "ml-auto truncate text-xs text-gray-400" });
+      const channelInput = el("input", { type: "text", id: `bf_ch_${p.key}`, value: id, placeholder: "Channel ID", autocomplete: "off", spellcheck: "false",
+        class: "block w-full rounded-md border border-gray-600 bg-gray-700 p-2 font-mono text-sm text-white focus:border-blue-500 focus:outline-none" });
+      const lookup = debounce(async () => {
+        const v = channelInput.value.trim();
+        if (!v || !p.lookup) { nameHint.textContent = ""; return; }
+        nameHint.textContent = "Looking up…";
+        const name = await getChannelName(p.key, v);
+        if (channelInput.value.trim() === v) nameHint.textContent = name ? `#${name}` : "Channel not found / bot can't see it";
+      }, 400);
+      channelInput.addEventListener("input", lookup);
+      if (id) lookup();
+      wrap.append(el("fieldset", { class: "rounded-md border border-gray-700 p-3" },
+        el("legend", { class: "flex items-center gap-2 px-1 text-sm font-semibold" }, platformIcon(p), p.label),
+        el("div", { class: "mb-1 flex items-center gap-2" }, el("label", { for: `bf_ch_${p.key}`, class: "text-xs text-gray-300", text: "Channel ID" }), nameHint),
+        channelInput,
+        el("label", { for: `bf_wh_${p.key}`, class: "mb-1 mt-2 block text-xs text-gray-300", text: `Webhook URL${p.key === "discord" ? "" : " (optional)"}` }),
+        el("input", { type: "url", id: `bf_wh_${p.key}`, value: hook, placeholder: "https://…", autocomplete: "off", spellcheck: "false",
+          class: "block w-full rounded-md border border-gray-600 bg-gray-700 p-2 font-mono text-sm text-white focus:border-blue-500 focus:outline-none" })));
+    }
+    $("bridge_delete").classList.toggle("hidden", index === null);
+    openModal("bridge-modal");
+  }
+
+  function debounce(fn, ms) {
+    let t;
+    return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+  }
+
+  async function saveBridge() {
+    const cfg = state.config;
+    const index = editingIndex === null ? bridgeCount(cfg) : editingIndex;
+    const next = clone(cfg);
+    const problems = [];
+    let linked = 0;
+
+    for (const p of PLATFORMS) {
+      const id = $(`bf_ch_${p.key}`).value.trim();
+      const hook = $(`bf_wh_${p.key}`).value.trim();
+      if (id) linked++;
+      if (hook && !id) problems.push(`${p.label}: a webhook needs a channel ID.`);
+      if (hook && !/^https:\/\/\S+$/.test(hook)) problems.push(`${p.label}: the webhook must be an https:// URL.`);
+      const usedAt = cfg.channels[p.key].indexOf(id);
+      if (id && usedAt !== -1 && usedAt !== index) problems.push(`${p.label}: channel ${id} is already used in bridge #${usedAt + 1}.`);
+      setAt(next.channels[p.key], index, id);
+      setAt(next.webhooks[p.key], index, hook);
+    }
+    if (linked === 0) problems.push("Enter at least one channel ID.");
+
+    const box = $("bridge_errors");
+    box.replaceChildren(...problems.map((m) => el("li", { text: m })));
+    box.classList.toggle("hidden", !problems.length);
+    if (problems.length) { replay(box, "shake-x"); return; }
+
+    const formatWarnings = validateConfig(next).warnings.filter((w) => /^channels\./.test(w.path) && w.path.endsWith(`[${index}]`));
+    if (linked === 1 && !confirm("Only one platform is linked, so this bridge won't relay messages yet. Save anyway?")) return;
+    if (formatWarnings.length && !confirm(formatWarnings.map((w) => w.msg).join("\n") + "\n\nSave anyway?")) return;
+
+    state.highlight = index;
+    const ok = await applyConfig(next, { successMessage: editingIndex === null ? "Bridge added." : `Bridge #${index + 1} saved.` });
+    state.highlight = null;
+    if (ok) closeModal("bridge-modal");
+  }
+
+  async function deleteBridge(index) {
+    if (!confirm(`Delete bridge #${index + 1}? Its channels and webhooks are removed on every platform. Bridges after it move up one position.`)) return;
+    const card = document.querySelector(`[data-bridge="${index}"]`);
+    if (card) card.classList.add("is-pending");
+    const next = clone(state.config);
+    for (const key of NESTED_LIST_KEYS) {
+      for (const p of PLATFORM_KEYS) {
+        if (index < next[key][p].length) next[key][p].splice(index, 1);
+        trimTrailingEmpty(next[key][p]);
+      }
+    }
+    const ok = await applyConfig(next, { successMessage: `Bridge #${index + 1} deleted.` });
+    if (ok) closeModal("bridge-modal");
+    else if (card) card.classList.remove("is-pending");
+  }
+
+  // ------------------------------------------------------- settings forms
+  function addChip(inputId, key, label) {
+    const input = $(inputId);
+    const values = input.value.split(",").map((s) => s.trim()).filter(Boolean);
+    if (!values.length) return;
+    const fresh = values.filter((v) => !state.config[key].includes(v));
+    if (!fresh.length) { toast(`Already in the ${label}.`, "info", 2500); return; }
+    const next = clone(state.config);
+    next[key].push(...fresh);
+    fresh.forEach((v) => state.newChips.add(v));
+    applyConfig(next, { successMessage: `Added ${fresh.map((v) => `"${v}"`).join(", ")} to the ${label}.` }).then((ok) => { if (ok) input.value = ""; });
+  }
+
+  function saveToggle(key, checkbox) {
+    const next = clone(state.config);
+    next[key] = checkbox.checked;
+    return applyConfig(next, { successMessage: `${key} turned ${checkbox.checked ? "on" : "off"}.` }).then((ok) => {
+      if (!ok) checkbox.checked = state.config[key];
+      return ok;
+    });
+  }
+
+  function saveLogs() {
+    const next = clone(state.config);
+    for (const p of PLATFORM_KEYS) next.logs[p] = $(`log_${p}`).value.trim() || null;
+    applyConfig(next, { successMessage: "Log channels saved." });
+  }
+
+  // ---------------------------------------------------------- JSON editor
+  function openJsonWarning() {
+    $("json_ack").checked = false;
+    $("json_continue").disabled = true;
+    openModal("json-warning-modal");
+  }
+
+  function openJsonEditor() {
+    closeModal("json-warning-modal");
+    $("json_text").value = JSON.stringify(state.config, null, 2);
+    $("json_send_ack").checked = false;
+    resetJsonReview();
+    runJsonCheck();
+    openModal("json-modal");
+    $("json_text").focus();
+  }
+
+  function parseJsonWithPosition(text) {
+    try {
+      return { value: JSON.parse(text) };
+    } catch (e) {
+      let line, col;
+      const lc = /line (\d+) column (\d+)/i.exec(e.message);
+      const pos = /position (\d+)/i.exec(e.message);
+      if (lc) { line = +lc[1]; col = +lc[2]; }
+      else if (pos) {
+        const before = text.slice(0, +pos[1]);
+        line = before.split("\n").length;
+        col = before.length - before.lastIndexOf("\n");
+      }
+      return { error: e.message.replace(/^JSON\.parse: /, ""), line, col, index: pos ? +pos[1] : undefined };
+    }
+  }
+
+  /** Runs JSON + type check and updates the status panel. Returns the result. */
+  function runJsonCheck() {
+    const text = $("json_text").value;
+    const out = $("json_status");
+    out.replaceChildren();
+    const parsed = parseJsonWithPosition(text);
+    if (parsed.error) {
+      out.append(statusLine("error", `Invalid JSON${parsed.line ? ` (line ${parsed.line}, column ${parsed.col})` : ""}: ${parsed.error}`));
+      setJsonState("invalid");
+      return { ok: false };
+    }
+    const { errors, warnings } = validateConfig(parsed.value);
+    if (!errors.length && !warnings.length) out.append(statusLine("success", "Valid JSON. Type check passed."));
+    errors.forEach((e) => out.append(statusLine("error", `${e.path}: ${e.msg}`)));
+    warnings.forEach((w) => out.append(statusLine("warning", `${w.path}: ${w.msg}`)));
+    if (errors.length) out.prepend(statusLine("error", `Type check failed with ${errors.length} error${errors.length > 1 ? "s" : ""}. Fix these before saving.`, true));
+    setJsonState(errors.length ? "invalid" : warnings.length ? "warn" : "valid");
+    return { ok: !errors.length, value: parsed.value, errors, warnings };
+  }
+
+  function statusLine(kind, text, bold = false) {
+    const icon = { error: "fa-times-circle text-red-400", warning: "fa-exclamation-triangle text-yellow-400", success: "fa-check-circle text-green-400" }[kind];
+    return el("li", { class: `flex gap-2 ${bold ? "font-semibold" : ""}` }, el("i", { class: `fas ${icon} mt-0.5` }), el("span", { class: "break-words", text }));
+  }
+
+  function setJsonState(s) {
+    const badge = $("json_badge");
+    const map = {
+      valid: ["Valid", "bg-green-500/10 text-green-300 ring-green-500/30"],
+      warn: ["Valid, with warnings", "bg-yellow-500/10 text-yellow-300 ring-yellow-500/30"],
+      invalid: ["Invalid", "bg-red-500/10 text-red-300 ring-red-500/30"],
+    }[s];
+    badge.textContent = map[0];
+    badge.className = `rounded-full px-2 py-0.5 text-xs ring-1 ring-inset ${map[1]}`;
+  }
+
+  function resetJsonReview() {
+    $("json_review").classList.add("hidden");
+    $("json_review_list").replaceChildren();
+    $("json_send").classList.add("hidden");
+    $("json_review_btn").classList.remove("hidden");
+    $("json_send_ack").checked = false;
+    $("json_send").disabled = true;
+  }
+
+  /** Step 1 of saving: JSON + type check, then show exactly what will be sent. */
+  function reviewJson() {
+    const res = runJsonCheck();
+    if (!res.ok) {
+      replay($("json_status"), "shake-x");
+      toast("Fix the errors listed under the editor first. Nothing was sent.", "error");
+      return;
+    }
+    const next = cleanConfig(res.value);
+    const plan = planChanges(state.config, next);
+    const list = $("json_review_list");
+    list.replaceChildren();
+    if (!plan.changes.length) {
+      toast("No changes compared to the current config.", "info", 3000);
+      return;
+    }
+    plan.changes.forEach((c) => list.append(el("li", { class: "font-mono text-xs", text: c })));
+    if (res.warnings.length) list.append(el("li", { class: "text-yellow-300 text-xs mt-2", text: `${res.warnings.length} warning(s) above. Review them before sending.` }));
+    $("json_review").classList.remove("hidden");
+    $("json_review_btn").classList.add("hidden");
+    $("json_send").classList.remove("hidden");
+    $("json_send").disabled = !$("json_send_ack").checked;
+  }
+
+  /** Step 2: re-check (the text could have changed) and send. */
+  async function sendJson() {
+    const res = runJsonCheck();
+    if (!res.ok) { resetJsonReview(); return; }
+    const ok = await applyConfig(res.value, { successMessage: "Config from the JSON editor saved." });
+    if (ok) closeModal("json-modal");
+  }
+
+  // ------------------------------------------------------------------ init
+  function wire() {
+    $("add").addEventListener("click", () => state.config && openBridgeModal(null));
+    $("add_bridge_btn").addEventListener("click", () => openBridgeModal(null));
+    $("refresh_btn").addEventListener("click", async () => { nameCache.clear(); if (await reload({ quiet: true })) toast("Config reloaded.", "success", 2000); healthCheck(); });
+    $("repair_btn").addEventListener("click", repairEndpoint);
+
+    $("bridge_save").addEventListener("click", saveBridge);
+    $("bridge_delete").addEventListener("click", () => deleteBridge(editingIndex));
+    $("bridge_form").addEventListener("submit", (e) => { e.preventDefault(); saveBridge(); });
+
+    $("save").addEventListener("click", () => addChip("blacklist-input", "blacklist", "blacklist"));
+    $("blacklist-input").addEventListener("keydown", (e) => { if (e.key === "Enter") addChip("blacklist-input", "blacklist", "blacklist"); });
+    $("allowed_add").addEventListener("click", () => addChip("allowed-input", "allowed-ids", "allowed IDs"));
+    $("allowed-input").addEventListener("keydown", (e) => { if (e.key === "Enter") addChip("allowed-input", "allowed-ids", "allowed IDs"); });
+    $("opt_emoji_filtering").addEventListener("change", (e) => saveToggle("emoji_filtering", e.target));
+    // Self-user stops Astroid from bridging, so turning it ON needs confirmation.
+    $("opt_self_user").addEventListener("change", (e) => {
+      if (e.target.checked && !state.config["self-user"]) {
+        e.target.checked = false;
+        openModal("self-user-modal");
+        return;
+      }
+      saveToggle("self-user", e.target);
+    });
+    $("self_user_confirm").addEventListener("click", async () => {
+      const cb = $("opt_self_user");
+      cb.checked = true;
+      if (await saveToggle("self-user", cb)) closeModal("self-user-modal");
+    });
+    $("self_user_banner_off").addEventListener("click", () => {
+      const cb = $("opt_self_user");
+      cb.checked = false;
+      saveToggle("self-user", cb);
+    });
+    $("logs_save").addEventListener("click", saveLogs);
+    $("type_drift_fix").addEventListener("click", () => applyConfig(clone(state.config), { successMessage: "Settings re-sent as true/false." }));
+
+    $("json_open").addEventListener("click", openJsonWarning);
+    $("json_ack").addEventListener("change", (e) => { $("json_continue").disabled = !e.target.checked; });
+    $("json_continue").addEventListener("click", openJsonEditor);
+    $("json_text").addEventListener("input", debounce(() => { resetJsonReview(); runJsonCheck(); }, 250));
+    $("json_text").addEventListener("keydown", (e) => {
+      if (e.key === "Tab") { // indent instead of leaving the textarea
+        e.preventDefault();
+        const t = e.target;
+        const s = t.selectionStart;
+        t.setRangeText("  ", s, t.selectionEnd, "end");
+        t.dispatchEvent(new Event("input"));
+      }
+    });
+    $("json_format").addEventListener("click", () => {
+      const p = parseJsonWithPosition($("json_text").value);
+      if (p.error) { runJsonCheck(); return; }
+      $("json_text").value = JSON.stringify(p.value, null, 2);
+      resetJsonReview();
+      runJsonCheck();
+    });
+    $("json_reset").addEventListener("click", () => {
+      if (!confirm("Discard your edits and reload the current config?")) return;
+      $("json_text").value = JSON.stringify(state.config, null, 2);
+      resetJsonReview();
+      runJsonCheck();
+    });
+    $("json_review_btn").addEventListener("click", reviewJson);
+    $("json_send_ack").addEventListener("change", (e) => { $("json_send").disabled = !e.target.checked || state.busy; });
+    $("json_send").addEventListener("click", sendJson);
+
+    document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeModal(b.dataset.close)));
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const open = [...document.querySelectorAll("[data-modal]:not(.hidden)")].pop();
+      if (!open) return;
+      if (open.id === "json-modal" && !confirm("Close the JSON editor? Unsaved edits are lost.")) return;
+      closeModal(open.id);
+    });
+
+    const avatar = localStorage.getItem("avatar");
+    if (avatar && /^https:\/\//.test(avatar)) {
+      $("profileimage").src = avatar;
+      $("profileimage").classList.remove("hidden");
+      $("profileplaceholder").classList.add("hidden");
+    }
+  }
+
+  async function init() {
+    wire();
+    const loading = $("loading-state");
+    loading.textContent = "Fetching config…";
+    try {
+      await reload();
+    } catch (e) {
+      loading.textContent = "";
+      const box = $("load_error");
+      box.classList.remove("hidden");
+      $("load_error_text").textContent = e.status === 401 ? "Your token is invalid or was revoked."
+        : e.status === 403 ? "This endpoint is suspended."
+        : e.status === 404 ? "This endpoint doesn't exist."
+        : `Couldn't load the endpoint: ${e.message}`;
+      return;
+    }
+    $("loader").classList.add("hidden");
+    $("main").classList.remove("hidden");
+    healthCheck();
+  }
+
+  init();
+})();

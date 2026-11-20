@@ -22,28 +22,34 @@
   <?php include 'inc/check.php'; ?>
 </head>
 
-<body class="bg-gray-900 text-white" data-scroll-container>
+
+<body class="oh bg-gray-900 text-white" data-scroll-container>
   <header class="bg-gray-800 border-b border-gray-700 sticky top-0 animate-fade-down animate-duration-[500ms]" style="z-index: 100 !important;">
-    <nav class="mx-auto flex max-w-7xl items-center justify-between p-2 lg:px-8" aria-label="Global">
+    <nav class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 p-2 lg:px-8" aria-label="Global">
       <div class="flex lg:flex-1">
         <a href="/" class="-m-1.5 p-1.5 text-blue-300">
           <span class="sr-only">Astroid</span>
           <img class="h-10 w-auto" src="/src/assets/img/Astroid-banner.png" alt="">
           Orbit Hub
+          <span id="beta_badge" class="hidden ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-900 text-blue-200">BETA</span>
         </a>
       </div>
-      <div class="flex lg:flex-1 justify-end">
-        <a id="add" style="cursor: pointer;" class="mr-4 text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
-          <i class="fas fa-plus pr-2"></i> Add
+      <div class="flex flex-wrap items-center justify-end gap-y-2 lg:flex-1">
+        <a id="add" role="button" tabindex="0" style="cursor: pointer;" class="mr-4 text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
+          <i class="fas fa-plus pr-2"></i> Add bridge
         </a>
-        <a id="logout" style="cursor: pointer;" class="text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
+        <a id="logout" role="button" tabindex="0" style="cursor: pointer;" class="text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
           <i class="fas fa-sign-out-alt pr-2"></i> Logout
         </a>
-        <img src="/path/to/profile/picture.jpg" id="profileimage" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/svgs/solid/user-circle.svg';" alt="User Profile" class="rounded-full border border-gray-700 w-10 h-10 ml-5">
-        <div class="flex items-center ml-5">
-          <span id="endpoint_status_pulse" class="inline-block w-3 h-3 bg-red-500 rounded-full animate-pulse animate-infinite animate-duration-[2000ms] absolute" style="z-index: 2;" data-tooltip="Endpoint Status"></span>
-          <span id="endpoint_status_ping" class="inline-block w-3 h-3 bg-orange-500 rounded-full animate-ping animate-infinite animate-duration-[2000ms] absolute" style="z-index: 1;" data-tooltip="Endpoint Status"></span>
+        <img id="profileimage" alt="User Profile" class="hidden rounded-full border border-gray-700 w-10 h-10 ml-5" onerror="this.classList.add('hidden');document.getElementById('profileplaceholder').classList.remove('hidden');">
+        <i id="profileplaceholder" class="fas fa-user-circle ml-5 text-4xl text-gray-400" title="User Profile"></i>
+        <div class="relative flex items-center ml-5">
+          <span id="endpoint_status_pulse" class="inline-block w-3 h-3 bg-gray-500 rounded-full animate-pulse animate-infinite animate-duration-[2000ms] absolute" style="z-index: 2;" title="Endpoint status"></span>
+          <span id="endpoint_status_ping" class="inline-block w-3 h-3 bg-gray-500 rounded-full animate-ping animate-infinite animate-duration-[2000ms] absolute" style="z-index: 1;" title="Endpoint status"></span>
           <span class="ml-5 text-white" id="health_message">-</span>
+          <button id="repair_btn" class="hidden ml-3 rounded-md border border-yellow-500 px-2 py-1 text-xs text-yellow-300 hover:bg-yellow-500/10" title="Add any missing config keys with default values">
+            <i class="fas fa-wrench pr-1"></i> Repair
+          </button>
         </div>
       </div>
     </nav>
@@ -52,95 +58,187 @@
   <div id="loader" class="flex flex-col items-center justify-center min-h-screen" style="z-index: 300;">
     <div class="animate-wiggle">
       <svg viewBox="0 0 24 24" class="animate-shake animate-infinite animate-duration-300 animate-ease-linear" fill="none" transform="rotate(45)" xmlns="http://www.w3.org/2000/svg" stroke="#ffffff" width="100" height="100">
-        <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
-        <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
-        <g id="SVGRepo_iconCarrier">
-          <g clip-path="url(#clip0_303_1103)">
-            <path d="M17 12C15.8757 13.1243 11.5 16.5 11.5 16.5M17 12C20 9 20 7 20 4C17 4 15 4 12 7M17 12L17.4752 14.376C17.8031 16.0153 17.29 17.71 16.1078 18.8922L14.9374 20.0626C14.4676 20.5324 13.6788 20.4219 13.3562 19.8411L11.5 16.5M12 7L7.5 12.5M12 7L9.62395 6.52479C7.98465 6.19693 6.28996 6.71004 5.10784 7.89216L3.93743 9.06257C3.46765 9.53235 3.57813 10.3212 4.1589 10.6438L7.5 12.5M7.5 12.5L11.5 16.5M15.5 8.50049L14.5 9.50049M3 21L6.39223 20.3216C7.32708 20.1346 8 19.3138 8 18.3604L8 18C8 16.8954 7.10457 16 6 16L5.63961 16C4.68625 16 3.86542 16.6729 3.67845 17.6078L3 21Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-          </g>
+        <path d="M17 12C15.8757 13.1243 11.5 16.5 11.5 16.5M17 12C20 9 20 7 20 4C17 4 15 4 12 7M17 12L17.4752 14.376C17.8031 16.0153 17.29 17.71 16.1078 18.8922L14.9374 20.0626C14.4676 20.5324 13.6788 20.4219 13.3562 19.8411L11.5 16.5M12 7L7.5 12.5M12 7L9.62395 6.52479C7.98465 6.19693 6.28996 6.71004 5.10784 7.89216L3.93743 9.06257C3.46765 9.53235 3.57813 10.3212 4.1589 10.6438L7.5 12.5M7.5 12.5L11.5 16.5M15.5 8.50049L14.5 9.50049M3 21L6.39223 20.3216C7.32708 20.1346 8 19.3138 8 18.3604L8 18C8 16.8954 7.10457 16 6 16L5.63961 16C4.68625 16 3.86542 16.6729 3.67845 17.6078L3 21Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
       </svg>
+    </div>
+    <div id="loading-state" class="mt-4 text-lg font-medium">Loading...</div>
+    <div id="load_error" class="hidden mt-4 max-w-md rounded-lg border border-red-500 bg-gray-800 p-4 text-center">
+      <p id="load_error_text" class="mb-3 text-red-300"></p>
+      <a href="/login.php" onclick="localStorage.removeItem('token');" class="inline-block rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-800">Back to login</a>
+    </div>
   </div>
-  <div id="loading-state" class="mt-4 text-lg font-medium">Loading...</div>
-</div>
-  <div class="container mx-auto px-4 py-6" style="display: none;">
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-      <div id="discord_channels" class="space-y-4">
-        <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-          <i class="fab fa-discord pr-2"></i>Discord Channels
-        </h2>
-      </div>
-            <div id="revolt_channels" class="space-y-4">
-        <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-          <i class="fab fa-discord pr-2"></i>Discord Channels
-        </h2>
-      </div>
-      <div id="nerimity_channels" class="space-y-4">
-        <h2 class="text-xl font-semibold mb-4 animate-fade-down animate-ease-in-out">
-          <i class="fab fa-discord pr-2"></i>Discord Channels
-        </h2>
-      </div>
-        <!-- Blacklist HTML -->
-        <div class="blacklist bg-gray-800 rounded-lg p-4 shadow-lg border border-gray-700 max-w-lg mt-24 ml-5 flex flex-col items-center text-center text-white" style="display: table; width: 500px;margin-top: 50px;">
-      <h1 class="text-2xl font-bold mb-4">Blacklist</h1>
-      <div class="flex justify-center items-center">
-        <input id="blacklist-input" class="blacklist-input w-90% bg-gray-700 rounded-lg mt-2 p-2 mr-2 focus:outline-none focus:bg-gray-600" />
-        <button class="blacklist-save mt-2 inline-block text-center rounded-md bg-blue-900 px-3.5 py-2 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 h-full" id="save">Add</button>
-      </div>
-      <h2 class="text-xl font-semibold mt-6 mb-2">Blacklisted Words</h2>
-      <div class="blacklisted-words flex flex-col justify-center items-center text-center mx-auto mt-2 mb-5 p-4 bg-gray-700 rounded-md w-full" id="blacklisted-words"></div>
-      </div>
 
-  <!-- Modal HTML -->
-  <div id="edit-popup" class="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 hidden animate-fade animate-ease-in-out animate-duration-200" style="z-index: 500;">
-    <div class="bg-gray-800 p-6 rounded-lg shadow-lg w-full max-w-md text-white mx-4 animate-fade animate-delay-200" style="z-index: 400 !important;">
-      <h2 class="text-xl font-bold mb-4">Edit Channel</h2>
-      <p id="popup-channel-id" class="mb-2"></p>
-      <p id="popup-platform" class="mb-4 inline-block rounded-full bg-blue-500/10 px-3 py-1 text-sm font-semibold leading-6 text-blue-200 ring-1 ring-inset ring-blue-500/20"></p>
-      <p id="popup-channel-name" class="mb-4 inline-block rounded-full bg-blue-500/10 px-3 py-1 text-sm font-semibold leading-6 text-blue-200 ring-1 ring-inset ring-blue-500/20"></p>
-      <div class="mb-4">
-        <hr class="border-gray-600">
+  <main id="main" class="hidden mx-auto max-w-7xl px-4 py-6">
+    <!-- Overview bar -->
+    <div class="card-in mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold">Endpoint <span id="endpoint_label" class="font-mono text-blue-300"></span></h1>
+        <p class="text-sm text-gray-400"><span id="bridge_count"></span> · bridges pair channels by position across platforms</p>
       </div>
-      <div class="mb-4">
-        <label for="discord_channel_id" class="block text-sm font-medium text-gray-300">Discord Channel ID</label>
-        <input type="text" id="discord_channel_id" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="busy_indicator" class="hidden text-sm text-gray-400"><i class="fas fa-circle-notch fa-spin pr-1"></i> Saving…</span>
+        <button id="refresh_btn" class="rounded-md border border-gray-600 px-3 py-2 text-sm hover:bg-gray-800"><i class="fas fa-sync-alt pr-2"></i>Reload</button>
+        <button id="json_open" class="rounded-md border border-yellow-500 px-3 py-2 text-sm text-yellow-300 hover:bg-yellow-500/10"><i class="fas fa-code pr-2"></i>Edit raw JSON</button>
       </div>
-      <div class="mb-4">
-        <label for="discord_webhook_url" class="block text-sm font-medium text-gray-300">Discord Webhook URL</label>
-        <input type="text" id="discord_webhook_url" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
+    </div>
+
+    <!-- Self-user warning (shown while self-user is on) -->
+    <div id="self_user_banner" role="alert" class="hidden mb-6 flex flex-wrap items-start gap-3 rounded-lg border border-red-500 bg-red-500/10 p-4 animate-fade-down animate-duration-300">
+      <i class="fas fa-exclamation-triangle mt-1 text-xl text-red-400"></i>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold text-red-300">Self-user mode is on. Astroid is not bridging messages for this endpoint.</p>
+        <p class="mt-1 text-sm text-gray-300">While <code>self-user</code> is enabled, the Astroid API no longer relays messages between your bridged channels. You have to handle the bridging yourself, for example with your own bot or script that sends messages through the API.</p>
       </div>
-      <div class="mb-4">
-      <hr class="border-gray-600">
+      <button id="self_user_banner_off" data-save class="rounded-md border border-red-400 px-3 py-1.5 text-sm text-red-200 hover:bg-red-500/20"><i class="fas fa-power-off pr-2"></i>Turn off self-user</button>
+    </div>
+
+    <!-- Bridges -->
+    <section class="mb-10">
+      <div class="card-in mb-4 flex items-center justify-between" style="animation-delay: 60ms;">
+        <h2 class="text-xl font-semibold"><i class="fas fa-project-diagram pr-2"></i>Bridges</h2>
+        <button id="add_bridge_btn" class="rounded-md bg-blue-900 px-3 py-1.5 text-sm font-semibold text-blue-300 hover:bg-blue-800"><i class="fas fa-plus pr-2"></i>Add bridge</button>
       </div>
-      <div class="mb-4">
-        <hr class="border-gray-600">
+      <div id="bridges" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+    </section>
+
+    <!-- Settings -->
+    <h2 class="card-in mb-4 text-xl font-semibold" style="animation-delay: 200ms;"><i class="fas fa-sliders-h pr-2"></i>Settings</h2>
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section style="animation-delay: 260ms;" class="card-in rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg">
+        <h3 class="mb-3 font-semibold">Behaviour</h3>
+        <div id="type_drift" class="hidden mb-3 flex flex-wrap items-center gap-2 rounded-md border border-yellow-500 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-200">
+          <i class="fas fa-exclamation-triangle"></i>
+          <span id="type_drift_text" class="flex-1"></span>
+          <button id="type_drift_fix" data-save class="rounded-md border border-yellow-500 px-2 py-1 font-semibold hover:bg-yellow-500/20">Re-send as true/false</button>
+        </div>
+        <label class="mb-4 flex cursor-pointer items-start justify-between gap-4">
+          <span><span class="block text-sm font-medium">Emoji filtering</span>
+            <span class="block text-xs text-gray-400">Convert custom emojis between platforms using your emoji mappings (<span id="emoji_count">0</span> configured; edit them in the JSON editor).</span></span>
+          <input id="opt_emoji_filtering" data-save type="checkbox" role="switch" class="peer sr-only">
+          <span aria-hidden="true" class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-gray-600 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-blue-600 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-gray-800 peer-disabled:cursor-not-allowed peer-disabled:opacity-50"></span>
+        </label>
+        <label class="flex cursor-pointer items-start justify-between gap-4">
+          <span><span class="block text-sm font-medium">Self user</span>
+            <span class="block text-xs text-gray-400">When on, Astroid <strong class="text-red-300">stops bridging messages</strong> and you handle the bridging yourself.</span></span>
+          <input id="opt_self_user" data-save type="checkbox" role="switch" class="peer sr-only">
+          <span aria-hidden="true" class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-gray-600 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-blue-600 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-gray-800 peer-disabled:cursor-not-allowed peer-disabled:opacity-50"></span>
+        </label>
+      </section>
+
+      <section style="animation-delay: 320ms;" class="card-in rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="font-semibold">Log channels</h3>
+          <button id="logs_save" data-save class="rounded-md bg-green-600 px-3 py-1 text-sm hover:bg-green-500"><i class="fas fa-save pr-1"></i> Save</button>
+        </div>
+        <div id="logs_fields" class="grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+      </section>
+
+      <section style="animation-delay: 380ms;" class="card-in blacklist rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg">
+        <h3 class="mb-1 font-semibold">Blacklist</h3>
+        <p class="mb-3 text-xs text-gray-400">Messages containing these words aren't bridged. Separate several words with commas.</p>
+        <div class="flex gap-2">
+          <input id="blacklist-input" class="blacklist-input min-w-0 flex-1 rounded-md bg-gray-700 p-2 text-sm focus:bg-gray-600 focus:outline-none" placeholder="Word to block" />
+          <button id="save" data-save class="blacklist-save rounded-md bg-blue-900 px-3.5 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-800">Add</button>
+        </div>
+        <div id="blacklisted-words" class="blacklisted-words mt-3 flex flex-wrap gap-2"></div>
+      </section>
+
+      <section style="animation-delay: 440ms;" class="card-in rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg">
+        <h3 class="mb-1 font-semibold">Allowed IDs</h3>
+        <p class="mb-3 text-xs text-gray-400">Bot and webhook messages are ignored by default. Messages from these IDs are still bridged.</p>
+        <div class="flex gap-2">
+          <input id="allowed-input" class="min-w-0 flex-1 rounded-md bg-gray-700 p-2 font-mono text-sm focus:bg-gray-600 focus:outline-none" placeholder="Bot or webhook ID" />
+          <button id="allowed_add" data-save class="rounded-md bg-blue-900 px-3.5 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-800">Add</button>
+        </div>
+        <div id="allowed-ids-list" class="mt-3 flex flex-wrap gap-2"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Bridge edit modal -->
+  <div id="bridge-modal" data-modal class="fixed inset-0 hidden flex items-center justify-center bg-gray-900 bg-opacity-75 p-4 modal-backdrop" style="z-index: 500;" role="dialog" aria-modal="true" aria-labelledby="bridge_modal_title">
+    <form id="bridge_form" class="max-h-full w-full max-w-2xl overflow-y-auto rounded-lg bg-gray-800 p-6 text-white shadow-lg">
+      <h2 id="bridge_modal_title" class="mb-1 text-xl font-bold">Edit bridge</h2>
+      <p class="mb-4 text-sm text-gray-400">Messages are relayed between every channel in this bridge. Leave a platform empty to skip it.</p>
+      <ul id="bridge_errors" class="hidden mb-4 list-disc rounded-md border border-red-500 bg-red-500/10 py-2 pl-8 pr-3 text-sm text-red-300"></ul>
+      <div id="bridge_fields" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" id="bridge_delete" data-save class="mr-auto rounded-md bg-red-600 px-4 py-2 hover:bg-red-500"><i class="fas fa-trash pr-2"></i>Delete bridge</button>
+        <button type="button" data-close="bridge-modal" class="rounded-md bg-gray-700 px-4 py-2 hover:bg-gray-600"><i class="fas fa-times pr-2"></i>Cancel</button>
+        <button type="submit" id="bridge_save" data-save class="rounded-md bg-green-600 px-4 py-2 hover:bg-green-500"><i class="fas fa-save pr-2"></i>Save</button>
       </div>
-      <!-- Revolt thingies don't work
-      <div class="mb-4">
-      <label for="revolt_channel_id" class="block text-sm font-medium text-gray-300">Revolt Channel ID</label>
-      <input type="text" id="revolt_channel_id" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
+    </form>
+  </div>
+
+  <!-- Self-user confirmation -->
+  <div id="self-user-modal" data-modal class="fixed inset-0 hidden flex items-center justify-center bg-gray-900 bg-opacity-75 p-4 modal-backdrop" style="z-index: 520;" role="alertdialog" aria-modal="true" aria-labelledby="self_user_title" aria-describedby="self_user_desc">
+    <div class="w-full max-w-lg rounded-lg border border-red-500 bg-gray-800 p-6 text-white shadow-lg">
+      <h2 id="self_user_title" class="mb-3 text-xl font-bold text-red-300"><i class="fas fa-exclamation-triangle pr-2"></i>Enable self-user mode?</h2>
+      <div id="self_user_desc" class="mb-5 space-y-2 text-sm text-gray-300">
+        <p>When <code>self-user</code> is on, the Astroid API <strong class="text-white">stops bridging messages</strong> for this endpoint. Messages are no longer relayed between your bridged channels automatically.</p>
+        <p>You'll have to <strong class="text-white">handle bridging yourself</strong>, for example with your own bot or script that sends messages through the API.</p>
+        <p class="text-gray-400">You can turn it off again at any time.</p>
       </div>
-      -->
-      <div class="mb-4">
-        <label for="nerimity_channel_id" class="block text-sm font-medium text-gray-300">Nerimity Channel ID</label>
-        <input type="text" id="nerimity_channel_id" class="mt-1 block w-full bg-gray-700 border-gray-500 rounded-md shadow-sm text-white p-2 focus:border-blue-500">
-      </div>
-      <div class="flex justify-end">
-      <button onclick="saveEditModal()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-500 mr-2">
-        <i class="fas fa-save pr-2"></i> Save
-      </button>
-      <button onclick="deleteEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500 mr-2">
-        <i class="fas fa-trash pr-2"></i> Delete
-      </button>
-      <button onclick="closeEditModal()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500">
-        <i class="fas fa-times pr-2"></i> Close
-      </button>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close="self-user-modal" class="rounded-md bg-gray-700 px-4 py-2 hover:bg-gray-600">Cancel</button>
+        <button type="button" id="self_user_confirm" data-save class="rounded-md bg-red-600 px-4 py-2 font-semibold hover:bg-red-500"><i class="fas fa-check pr-2"></i>Enable self-user</button>
       </div>
     </div>
   </div>
+
+  <!-- JSON editor warning -->
+  <div id="json-warning-modal" data-modal class="fixed inset-0 hidden flex items-center justify-center bg-gray-900 bg-opacity-75 p-4 modal-backdrop" style="z-index: 510;" role="alertdialog" aria-modal="true" aria-labelledby="json_warn_title">
+    <div class="w-full max-w-lg rounded-lg border border-yellow-500 bg-gray-800 p-6 text-white shadow-lg">
+      <h2 id="json_warn_title" class="mb-3 text-xl font-bold text-yellow-300"><i class="fas fa-exclamation-triangle pr-2"></i>Advanced: raw JSON editing</h2>
+      <ul class="mb-4 list-disc space-y-1 pl-5 text-sm text-gray-300">
+        <li>You edit the endpoint config directly. A mistake can break bridging on <strong>every connected server</strong>.</li>
+        <li>Bridges are paired <strong>by position</strong>. Reordering or removing one entry in a <code>channels</code> list re-pairs every bridge after it.</li>
+        <li>The editor runs a JSON and type check and shows the exact changes before anything is sent. It can't tell whether the IDs you enter are the right ones.</li>
+        <li>For everyday changes, use the bridge and settings forms instead.</li>
+      </ul>
+      <label class="mb-4 flex cursor-pointer items-center gap-3 text-sm">
+        <input id="json_ack" type="checkbox" role="switch" class="peer sr-only">
+        <span aria-hidden="true" class="relative h-6 w-11 shrink-0 rounded-full bg-gray-600 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-yellow-500 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-gray-800"></span>
+        I understand the risks
+      </label>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close="json-warning-modal" class="rounded-md bg-gray-700 px-4 py-2 hover:bg-gray-600">Cancel</button>
+        <button type="button" id="json_continue" disabled class="rounded-md bg-yellow-600 px-4 py-2 text-gray-900 font-semibold hover:bg-yellow-500 disabled:cursor-not-allowed disabled:opacity-40">Open editor</button>
+      </div>
+    </div>
   </div>
 
-  <!-- Filter overlay -->
-  <div id="filter" class="fixed inset-0 bg-black opacity-50 hidden" style="z-index: 400;"></div>
+  <!-- JSON editor -->
+  <div id="json-modal" data-modal class="fixed inset-0 hidden flex items-center justify-center bg-gray-900 bg-opacity-75 p-4 modal-backdrop" style="z-index: 505;" role="dialog" aria-modal="true" aria-labelledby="json_title">
+    <div class="flex max-h-full w-full max-w-4xl flex-col rounded-lg bg-gray-800 p-6 text-white shadow-lg">
+      <div class="mb-3 flex flex-wrap items-center gap-3">
+        <h2 id="json_title" class="text-xl font-bold"><i class="fas fa-code pr-2"></i>Config JSON</h2>
+        <span id="json_badge" class="rounded-full px-2 py-0.5 text-xs ring-1 ring-inset"></span>
+        <div class="ml-auto flex gap-2">
+          <button type="button" id="json_format" class="rounded-md border border-gray-600 px-3 py-1 text-sm hover:bg-gray-700"><i class="fas fa-align-left pr-1"></i> Format</button>
+          <button type="button" id="json_reset" class="rounded-md border border-gray-600 px-3 py-1 text-sm hover:bg-gray-700"><i class="fas fa-undo pr-1"></i> Reset</button>
+        </div>
+      </div>
+      <textarea id="json_text" spellcheck="false" autocomplete="off" aria-label="Endpoint config JSON" class="min-h-[18rem] flex-1 resize-y rounded-md border border-gray-600 bg-gray-900 p-3 font-mono text-sm leading-relaxed text-gray-100 focus:border-blue-500 focus:outline-none" style="tab-size: 2; height: 45vh;"></textarea>
+      <ul id="json_status" class="mt-3 max-h-40 space-y-1 overflow-y-auto text-sm" aria-live="polite"></ul>
+      <div id="json_review" class="hidden mt-3 rounded-md border border-blue-400 bg-blue-500/10 p-3">
+        <p class="mb-2 text-sm font-semibold">These changes will be sent to the API:</p>
+        <ul id="json_review_list" class="mb-3 list-disc space-y-0.5 pl-5"></ul>
+        <label class="flex cursor-pointer items-center gap-3 text-sm">
+          <input id="json_send_ack" type="checkbox" role="switch" class="peer sr-only">
+          <span aria-hidden="true" class="relative h-6 w-11 shrink-0 rounded-full bg-gray-600 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-blue-600 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-gray-800"></span>
+          I've reviewed these changes
+        </label>
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" data-close="json-modal" class="rounded-md bg-gray-700 px-4 py-2 hover:bg-gray-600">Close</button>
+        <button type="button" id="json_review_btn" class="rounded-md bg-blue-900 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-800"><i class="fas fa-check-double pr-2"></i>Check &amp; review</button>
+        <button type="button" id="json_send" data-save disabled class="hidden rounded-md bg-green-600 px-4 py-2 hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-paper-plane pr-2"></i>Send to API</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="pointer-events-none fixed bottom-4 right-4 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0" style="z-index: 600;" aria-live="polite"></div>
 
   <?php include 'inc/scripts.php'; ?>
 
@@ -179,313 +277,7 @@
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 
 -->
-  <script>
-    const token = localStorage.getItem("token");
-    const endpoint_id = localStorage.getItem("endpoint_id");
-    const apiUrl = `https://api.astroid.cc/${endpoint_id}?token=${token}`;
-
-    function addBlacklistWordButton(word) {
-      const wordElement = document.createElement("button");
-      wordElement.className = "inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-red-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
-      wordElement.innerText = word;
-      wordElement.title = "Click to remove";
-      wordElement.onclick = () => removeBlacklistWord(word, wordElement);
-      document.getElementById("blacklisted-words").appendChild(wordElement);
-    }
-
-    async function removeBlacklistWord(word, element) {
-      try {
-        const response = await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ blacklist: [word] }),
-        });
-        if (!response.ok) {
-          console.error("Failed to remove blacklist word:", await response.text());
-          return;
-        }
-      } catch (error) {
-        console.error("Error removing blacklist word:", error);
-        return;
-      }
-
-      const config = JSON.parse(localStorage.getItem("config"));
-      config.blacklist = config.blacklist.filter((w) => w !== word);
-      localStorage.setItem("config", JSON.stringify(config));
-      element.remove();
-    }
-
-    document.getElementById("save").onclick = async function () {
-      const input = document.getElementById("blacklist-input");
-      const word = input.value.trim();
-      if (!word) return;
-
-      try {
-        const response = await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ blacklist: [word] }),
-        });
-        if (!response.ok) {
-          console.error("Failed to add blacklist word:", await response.text());
-          return;
-        }
-      } catch (error) {
-        console.error("Error adding blacklist word:", error);
-        return;
-      }
-
-      const config = JSON.parse(localStorage.getItem("config"));
-      config.blacklist.push(word);
-      localStorage.setItem("config", JSON.stringify(config));
-
-      addBlacklistWordButton(word);
-      input.value = "";
-    };
-
-    document.getElementById("loading-state").innerText = "Fetching config values...";
-
-    fetch(apiUrl)
-      .then((response) => response.json())
-      .then(async (data) => {
-        document.getElementById("loading-state").innerText = "Loading config values...";
-        localStorage.setItem("config", JSON.stringify(data.config));
-
-        function createChannelCard(channelName, channelId, platform) {
-          const card = document.createElement("div");
-          card.className = "bg-gray-800 rounded-lg p-4 shadow-lg border border-gray-700 animate-fade animate-ease-in-out";
-
-          const nameElement = document.createElement("p");
-          nameElement.className = "text-lg font-medium";
-          nameElement.innerText = channelName;
-
-          const idElement = document.createElement("p");
-          idElement.className = "text-sm text-gray-400";
-          idElement.innerText = `ID: ${channelId}`;
-
-          const editButton = document.createElement("button");
-          editButton.className = "mt-4 inline-block text-center rounded-md bg-blue-900 px-3.5 py-1 text-sm font-semibold text-blue-300 shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
-          editButton.innerHTML = "<i class='fas fa-pen pr-2'></i> Edit channel";
-          editButton.onclick = function() {
-            openEditModal(this);
-          };
-
-          card.appendChild(nameElement);
-          card.appendChild(idElement);
-          card.appendChild(editButton);
-          console.info(`Appending card for channel: ${channelName} (${channelId}) on ${platform}`);
-          document.getElementById(`${platform}_channels`).appendChild(card);
-        }
-
-        async function performHealthCheck(endpoint_id) {
-          try {
-            const response = await fetch(`https://api.astroid.cc/channel/name/${platform}?id=${channelId}&token=${token}`);
-            const data = await response.json();
-            console.log(data);
-            document.getElementById("health_message").innerText = data.message;
-            if (data.isHealthy) {
-              document.getElementById("endpoint_status_ping").classList.replace("bg-orange-500", "bg-green-500");
-              document.getElementById("endpoint_status_pulse").classList.replace("bg-red-500", "bg-green-500");
-            }
-          } catch (error) {
-            console.error('Error fetching healthcheck:', error);
-          }
-        }
-
-        performHealthCheck(endpoint_id);
-
-        document.getElementById("loading-state").innerText = "Loading channels...";
-
-        const platforms = ["discord", "revolt", "nerimity"];
-        let totalChannels = 0;
-        let loadedChannels = 0;
-        platforms.forEach(platform => {
-          totalChannels += data.config.channels[platform].length;
-        });
-
-        const channelPromises = platforms.map(async (platform) => {
-          for (const channel of data.config.channels[platform]) {
-            const name = await getChannelNameById(channel, platform);
-            console.info(`Loaded channel: ${name} (${channel}) on ${platform}`);
-            await createChannelCard(name, channel, platform);
-            loadedChannels++;
-            document.getElementById("loading-state").innerText = `Loading channels... (${loadedChannels}/${totalChannels})`;
-          }
-        });
-        await Promise.all(channelPromises);
-        console.info("All channels loaded!");
-        
-
-        document.getElementById("loading-state").innerText = "Loading blacklist...";
-
-
-        data.config.blacklist.forEach(addBlacklistWordButton);
-
-
-        document.getElementById("loader").style.display = "none";
-        document.querySelector(".container").style.display = "block";
-
-        if (data.config.isbeta) {
-          const betaBadge = document.createElement("span");
-          betaBadge.id = "beta_badge";
-          betaBadge.className = "ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-900 text-blue-200";
-          betaBadge.innerText = "BETA";
-          document.querySelector("a[href='/']").appendChild(betaBadge);
-        }
-      });
-  </script>
-    <script>
-      let originalValues = {};
-
-      async function openEditModal(btn) {
-        var modal = document.getElementById("edit-popup");
-        modal.classList.remove("hidden");
-        document.getElementById("filter").classList.remove("hidden");
-        var platform = btn.parentElement.parentElement.id.split("_")[0];
-        var channel_id = btn.parentElement.querySelector(".text-sm.text-gray-400").innerText.split(": ")[1];
-        const endpoint_data = JSON.parse(localStorage.getItem("config"));
-        const discord_channels = endpoint_data.channels.discord;
-        const revolt_channels = endpoint_data.channels.revolt;
-        const nerimity_channels = endpoint_data.channels.nerimity;
-        const discord_webhooks = endpoint_data.webhooks.discord;
-        var this_index = endpoint_data.channels[platform].indexOf(channel_id);
-        document.getElementById("popup-channel-id").innerText = channel_id;
-        document.getElementById("popup-platform").innerText = platform;
-        document.getElementById("popup-channel-name").innerText = await getChannelNameById(channel_id, platform);
-
-      try {
-        document.getElementById("discord_channel_id").value = discord_channels[this_index];
-      } catch {
-        document.getElementById("discord_channel_id").value = "No channel";
-        }
-        //try {
-        //document.getElementById("revolt_channel_id").value = revolt_channels[this_index];
-        //} catch {
-        //document.getElementById("revolt_channel_id").value = "No channel";
-        //}
-        try {
-        document.getElementById("nerimity_channel_id").value = nerimity_channels[this_index];
-      } catch {
-        document.getElementById("nerimity_channel_id").value = "No channel";
-      }
-
-      try {
-        document.getElementById("discord_webhook_url").value = discord_webhooks[this_index];
-      } catch {
-        document.getElementById("discord_webhook_url").value = "No webhook";
-        }
-
-        originalValues = {
-          discord_channel_id: document.getElementById("discord_channel_id").value,
-          discord_webhook_url: document.getElementById("discord_webhook_url").value,
-          nerimity_channel_id: document.getElementById("nerimity_channel_id").value,
-        };
-      }
-
-      function closeEditModal() {
-        document.getElementById("edit-popup").classList.add("hidden");
-        document.getElementById("filter").classList.add("hidden");
-      }
-
-      const PLACEHOLDER_VALUES = ["No channel", "No webhook"];
-
-      function realValue(value) {
-        return value && !PLACEHOLDER_VALUES.includes(value) ? value : null;
-      }
-
-      const CHANNEL_FIELDS = [
-        { key: "discord_channel_id", section: "channels", platform: "discord" },
-        { key: "discord_webhook_url", section: "webhooks", platform: "discord" },
-        { key: "nerimity_channel_id", section: "channels", platform: "nerimity" },
-      ];
-
-      function addToConfigBody(body, section, platform, value) {
-        body[section] = body[section] || {};
-        body[section][platform] = body[section][platform] || [];
-        body[section][platform].push(value);
-      }
-
-      async function saveEditModal() {
-        const removeBody = {};
-        const addBody = {};
-
-        for (const field of CHANNEL_FIELDS) {
-          const oldReal = realValue(originalValues[field.key]);
-          const newReal = realValue(document.getElementById(field.key).value.trim());
-          if (oldReal === newReal) continue;
-
-          if (oldReal) addToConfigBody(removeBody, field.section, field.platform, oldReal);
-          if (newReal) addToConfigBody(addBody, field.section, field.platform, newReal);
-        }
-
-        try {
-          if (Object.keys(removeBody).length > 0) {
-            await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
-              method: "DELETE",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(removeBody),
-            });
-          }
-          if (Object.keys(addBody).length > 0) {
-            await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(addBody),
-            });
-          }
-        } catch (error) {
-          console.error("Error saving channel edits:", error);
-        }
-
-        closeEditModal();
-        location.reload();
-      }
-
-      async function deleteEditModal() {
-        const removeBody = {};
-        for (const field of CHANNEL_FIELDS) {
-          const value = realValue(originalValues[field.key]);
-          if (value) addToConfigBody(removeBody, field.section, field.platform, value);
-        }
-
-        if (Object.keys(removeBody).length === 0) {
-          closeEditModal();
-          return;
-        }
-
-        if (!confirm("Delete this channel group? This cannot be undone.")) return;
-
-        try {
-          await fetch(`https://api.astroid.cc/${endpoint_id}/config?token=${token}`, {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(removeBody),
-          });
-        } catch (error) {
-          console.error("Error deleting channel group:", error);
-        }
-
-        closeEditModal();
-        location.reload();
-      }
-
-      async function getChannelNameById(id, platform) {
-        if (platform == "revolt") {
-          return id;
-        }
-        try {
-          const response = await fetch(
-        `https://api.astroid.cc/channel/name/${platform}?id=${id}&token=${token}`
-          );
-          const data = await response.json();
-          return data || `Unknown Channel`;
-        } catch (error) {
-          console.error("Error fetching channel name:", error);
-          return `Unknown Channel (${id})`;
-        }
-      }
-      </script>
-
+  <script src="/src/assets/js/dashboard.js"></script>
 </body>
 
 </html>
