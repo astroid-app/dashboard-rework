@@ -78,7 +78,10 @@
 </body>
 <?php include 'inc/scripts.php'; ?>
 <script>
-if (!localStorage.getItem("token") && !localStorage.getItem("endpoint_id")) {
+const accessCode = new URLSearchParams(window.location.search).get("code");
+if (accessCode) {
+    window.location.replace("/login?code=" + encodeURIComponent(accessCode));
+} else if (!localStorage.getItem("token") && !localStorage.getItem("endpoint_id")) {
     window.location.href = "/login";
 } else {
     window.location.href = "/dashboard";

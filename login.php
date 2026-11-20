@@ -148,6 +148,20 @@
             }
         });
 
+        // Links from the bot carry the code as ?code=XXXX-XXXX: fill it in and sign in right away.
+        (function() {
+            const params = new URLSearchParams(window.location.search);
+            const linkCode = params.get("code");
+            if (!linkCode) return;
+            // Drop the one-time code from the address bar and history.
+            params.delete("code");
+            const query = params.toString();
+            history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+            codeInput.value = linkCode;
+            codeInput.dispatchEvent(new Event("input"));
+            document.getElementById("code-form").requestSubmit();
+        })();
+
         document.getElementById("login").onclick = async function() {
             localStorage.setItem("token", document.getElementById("token").value);
             await login();
