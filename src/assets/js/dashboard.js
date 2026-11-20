@@ -138,6 +138,10 @@
   }
 
   function describeApiError(err) {
+    if (err instanceof TypeError) {
+      // The API's 429 responses lack CORS headers, so the browser reports them as network errors.
+      return "Network error. The API may be rate limiting you (max 10 requests per second). Wait a moment and try again.";
+    }
     let msg = err.message || String(err);
     if (Array.isArray(err.details) && err.details.length) {
       msg += "\n" + err.details.map((d) => "• " + (typeof d === "string" ? d : JSON.stringify(d))).join("\n");
@@ -145,16 +149,70 @@
     return msg;
   }
 
-  async function getChannelName(platform, id) {
-    if (!id) return null;
-    if (!PLATFORM_BY_KEY[platform]?.lookup) return null;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /*
+   * Channel-name lookups.
+   *
+   * The API allows 10 requests/second per IP. Its 429 responses carry no
+   * Access-Control-Allow-Origin header, so in the browser a 429 surfaces as a CORS
+   * "network error" (TypeError, no status) rather than status 429. Both are therefore
+   * treated as "rate limited, try again".
+   *
+   * - Lookups go through a pacer (max ~8/s) so the limit is rarely hit at all.
+   * - Retries start at 1 s and back off to 10 s, and continue until the name loads.
+   * - Reload bumps `nameGeneration`, which cancels retries from the previous load.
+   */
+  const NAME_MIN_GAP_MS = 125; // ≈ 8 lookups/second, under the API's 10/s
+  const NAME_RETRY_DELAYS_MS = [1000, 1000, 1000, 2000, 3000, 5000, 10000]; // last value repeats
+  let nameGeneration = 0;
+  let nextNameSlot = 0;
+
+  /** Waits for this lookup's turn so lookups start at most every NAME_MIN_GAP_MS. */
+  async function nameSlot() {
+    const now = Date.now();
+    const at = Math.max(now, nextNameSlot);
+    nextNameSlot = at + NAME_MIN_GAP_MS;
+    if (at > now) await sleep(at - now);
+  }
+
+  const isRetryable = (e) => e.status === 429 || e.status === undefined || e.status >= 500;
+
+  /** Resolves to the name, null if the channel doesn't exist, or undefined if cancelled by a reload. */
+  async function fetchChannelName(platform, id, generation) {
+    for (let attempt = 0; ; attempt++) {
+      if (generation !== nameGeneration) return undefined;
+      await nameSlot();
+      if (generation !== nameGeneration) return undefined;
+      try {
+        const d = await api(`/channel/name/${platform}`, { auth: false, query: { id } });
+        return typeof d === "string" && d ? d : null;
+      } catch (e) {
+        if (!isRetryable(e)) return null; // definitive answer, e.g. 404 channel not found
+        await sleep(NAME_RETRY_DELAYS_MS[Math.min(attempt, NAME_RETRY_DELAYS_MS.length - 1)]);
+      }
+    }
+  }
+
+  function getChannelName(platform, id) {
+    if (!id || !PLATFORM_BY_KEY[platform]?.lookup) return Promise.resolve(null);
     const key = `${platform}:${id}`;
     if (!nameCache.has(key)) {
-      nameCache.set(key, api(`/channel/name/${platform}`, { auth: false, query: { id } })
-        .then((d) => (typeof d === "string" && d ? d : null))
-        .catch(() => null));
+      const generation = nameGeneration;
+      const pending = fetchChannelName(platform, id, generation).then((name) => {
+        // Cancelled by a reload: drop only our own entry, never a newer one.
+        if (name === undefined && nameCache.get(key) === pending) nameCache.delete(key);
+        return name;
+      });
+      nameCache.set(key, pending);
     }
     return nameCache.get(key);
+  }
+
+  /** Drops cached names and cancels in-flight retries (used by Reload). */
+  function resetChannelNames() {
+    nameGeneration++;
+    nameCache.clear();
   }
 
   // ---------------------------------------------------------- normalization
@@ -548,12 +606,34 @@
       const rows = PLATFORMS.map((p) => {
         const id = cfg.channels[p.key][i] || "";
         const hook = cfg.webhooks[p.key][i] || "";
-        const nameEl = el("span", { class: `font-medium truncate ${id && p.lookup ? "animate-pulse text-gray-400" : ""}`, text: id ? (p.lookup ? "Loading…" : "Channel") : "Not linked" });
-        if (!id) nameEl.className = "italic text-gray-500";
-        else getChannelName(p.key, id).then((name) => {
-          nameEl.textContent = name ? `#${name}` : (p.lookup ? "Unknown channel" : "Channel");
-          nameEl.className = "font-medium truncate animate-fade animate-duration-300";
-        });
+        let nameEl;
+        if (!id) {
+          nameEl = el("span", { class: "italic text-gray-500", text: "Not linked" });
+        } else if (!p.lookup) {
+          nameEl = el("span", { class: "font-medium truncate", text: "Channel" });
+        } else {
+          // Skeleton bar until the name arrives; varied widths look less mechanical.
+          const widths = ["w-24", "w-32", "w-20", "w-28"];
+          nameEl = el("span", {
+            class: `my-0.5 inline-block h-4 ${widths[(i + PLATFORM_KEYS.indexOf(p.key)) % widths.length]} rounded bg-gray-700 animate-pulse`,
+            role: "status",
+            "aria-label": `Loading ${p.label} channel name`,
+          });
+          // If retries take a while, say so instead of pulsing forever. Retries keep going.
+          const stall = setTimeout(() => {
+            if (!nameEl.isConnected || nameEl.getAttribute("role") !== "status") return;
+            nameEl.className = "inline-flex items-center gap-1.5 text-sm text-gray-400 animate-pulse";
+            nameEl.replaceChildren(el("i", { class: "fas fa-circle-notch fa-spin text-xs" }), "Still loading…");
+          }, 8000);
+          getChannelName(p.key, id).then((name) => {
+            clearTimeout(stall);
+            if (name === undefined) return; // cancelled by a reload; this card is being replaced
+            nameEl.removeAttribute("role");
+            nameEl.removeAttribute("aria-label");
+            nameEl.textContent = name ? `#${name}` : "Unknown channel";
+            nameEl.className = `font-medium truncate animate-fade animate-duration-300 ${name ? "" : "text-gray-400"}`;
+          });
+        }
         return el("div", { class: `flex items-start gap-2 py-1.5 ${id ? "" : "opacity-60"}` },
           el("span", { class: "mt-0.5 text-gray-300", title: p.label }, platformIcon(p)),
           el("div", { class: "min-w-0 flex-1" },
@@ -653,7 +733,7 @@
         if (!v || !p.lookup) { nameHint.textContent = ""; return; }
         nameHint.textContent = "Looking up…";
         const name = await getChannelName(p.key, v);
-        if (channelInput.value.trim() === v) nameHint.textContent = name ? `#${name}` : "Channel not found / bot can't see it";
+        if (channelInput.value.trim() === v) nameHint.textContent = name ? `#${name}` : name === undefined ? "" : "Channel not found / bot can't see it";
       }, 400);
       channelInput.addEventListener("input", lookup);
       if (id) lookup();
@@ -868,7 +948,7 @@
   function wire() {
     $("add").addEventListener("click", () => state.config && openBridgeModal(null));
     $("add_bridge_btn").addEventListener("click", () => openBridgeModal(null));
-    $("refresh_btn").addEventListener("click", async () => { nameCache.clear(); if (await reload({ quiet: true })) toast("Config reloaded.", "success", 2000); healthCheck(); });
+    $("refresh_btn").addEventListener("click", async () => { resetChannelNames(); if (await reload({ quiet: true })) toast("Config reloaded.", "success", 2000); healthCheck(); });
     $("repair_btn").addEventListener("click", repairEndpoint);
 
     $("bridge_save").addEventListener("click", saveBridge);
