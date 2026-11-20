@@ -683,14 +683,39 @@
     }
   }
 
+  /**
+   * Shows the channel name for the ID typed into `input` inside `hint`: a skeleton while
+   * loading, "#name" when found, a notice when the channel doesn't exist. Updates as you type.
+   */
+  function bindChannelName(input, p, hint) {
+    if (!p.lookup) return;
+    const run = async () => {
+      const v = input.value.trim();
+      hint.classList.remove("text-red-300");
+      if (!v) { hint.replaceChildren(); return; }
+      hint.replaceChildren(el("span", { class: "inline-block h-3 w-20 rounded bg-gray-700 align-middle animate-pulse", role: "status", "aria-label": `Loading ${p.label} channel name` }));
+      const name = await getChannelName(p.key, v);
+      if (input.value.trim() !== v || name === undefined) return; // input changed, or cancelled by reload
+      hint.textContent = name ? `#${name}` : "Channel not found";
+      hint.title = name ? `#${name}` : "Channel not found, or the Astroid bot can't see it";
+      hint.classList.toggle("text-red-300", !name);
+    };
+    input.addEventListener("input", debounce(run, 400));
+    run();
+  }
+
   function renderLogs(cfg) {
     const wrap = $("logs_fields");
     wrap.replaceChildren();
     for (const p of PLATFORMS) {
-      wrap.append(el("label", { class: "block" },
-        el("span", { class: "mb-1 flex items-center gap-2 text-sm text-gray-300" }, platformIcon(p), p.label),
-        el("input", { type: "text", id: `log_${p.key}`, value: cfg.logs[p.key] || "", placeholder: "No log channel", autocomplete: "off", spellcheck: "false",
-          class: "block w-full rounded-md border border-gray-600 bg-gray-700 p-2 font-mono text-sm text-white focus:border-blue-500 focus:outline-none" })));
+      const input = el("input", { type: "text", id: `log_${p.key}`, value: cfg.logs[p.key] || "", placeholder: "No log channel", autocomplete: "off", spellcheck: "false",
+        class: "block w-full rounded-md border border-gray-600 bg-gray-700 p-2 font-mono text-sm text-white focus:border-blue-500 focus:outline-none" });
+      const hint = el("span", { class: "ml-auto min-w-0 truncate text-xs text-gray-400", "aria-live": "polite" });
+      wrap.append(el("div", { class: "min-w-0" },
+        el("div", { class: "mb-1 flex items-center gap-2 text-sm text-gray-300" },
+          platformIcon(p), el("label", { for: `log_${p.key}`, text: p.label }), hint),
+        input));
+      bindChannelName(input, p, hint);
     }
   }
 
@@ -725,18 +750,10 @@
     for (const p of PLATFORMS) {
       const id = index === null ? "" : cfg.channels[p.key][index] || "";
       const hook = index === null ? "" : cfg.webhooks[p.key][index] || "";
-      const nameHint = el("span", { class: "ml-auto truncate text-xs text-gray-400" });
+      const nameHint = el("span", { class: "ml-auto min-w-0 truncate text-xs text-gray-400", "aria-live": "polite" });
       const channelInput = el("input", { type: "text", id: `bf_ch_${p.key}`, value: id, placeholder: "Channel ID", autocomplete: "off", spellcheck: "false",
         class: "block w-full rounded-md border border-gray-600 bg-gray-700 p-2 font-mono text-sm text-white focus:border-blue-500 focus:outline-none" });
-      const lookup = debounce(async () => {
-        const v = channelInput.value.trim();
-        if (!v || !p.lookup) { nameHint.textContent = ""; return; }
-        nameHint.textContent = "Looking up…";
-        const name = await getChannelName(p.key, v);
-        if (channelInput.value.trim() === v) nameHint.textContent = name ? `#${name}` : name === undefined ? "" : "Channel not found / bot can't see it";
-      }, 400);
-      channelInput.addEventListener("input", lookup);
-      if (id) lookup();
+      bindChannelName(channelInput, p, nameHint);
       wrap.append(el("fieldset", { class: "rounded-md border border-gray-700 p-3" },
         el("legend", { class: "flex items-center gap-2 px-1 text-sm font-semibold" }, platformIcon(p), p.label),
         el("div", { class: "mb-1 flex items-center gap-2" }, el("label", { for: `bf_ch_${p.key}`, class: "text-xs text-gray-300", text: "Channel ID" }), nameHint),

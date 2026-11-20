@@ -1578,6 +1578,10 @@ video {
   text-align: center;
 }
 
+.align-middle {
+  vertical-align: middle;
+}
+
 .align-\[-2px\] {
   vertical-align: -2px;
 }
