@@ -44,10 +44,19 @@
         </div>
         <div class="w-full max-w-md p-8 bg-gray-900 rounded-lg shadow-md border-gray-700 border z-50 animate-fade-down animate-duration-[1000ms]">
             <h2 class="text-2xl font-bold text-blue-200">Astroid Orbit Hub</h2>
-            <p class="text-sm text-gray-400">Please enter your Endpoint ID and Token to access the Astroid Orbit Hub. The Endpoint ID is your Discord Server ID, and the Token is your authentication token.</p>
+            <p class="text-sm text-gray-400">Run <code class="text-blue-300">/dashboard</code> on your server to get a one-time access code, then enter it below. The code is valid for 5 minutes.</p>
             <div class="mt-8 space-y-6">
                 <div class="error-container bg-red-900 border border-red-300 text-white p-2 rounded mb-4" id="error-container" style="display: none;">
                     <span id="error">Meow meow</span>
+                </div>
+                <form id="code-form" class="space-y-3" autocomplete="off">
+                    <input id="access-code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="9" required aria-label="Access code" class="block w-full px-3 py-3 border bg-gray-800 border-gray-700 placeholder-gray-500 text-gray-100 rounded-md text-center font-mono text-xl tracking-[0.3em] uppercase focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="XXXX-XXXX">
+                    <button id="code-login" type="submit" class="relative flex justify-center w-full px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Sign in with access code
+                    </button>
+                </form>
+                <div class="flex items-center gap-3 text-xs text-gray-500">
+                    <span class="flex-1 border-t border-gray-700"></span>or use an endpoint token<span class="flex-1 border-t border-gray-700"></span>
                 </div>
                 <div class="rounded-md shadow-sm -space-y-px">
                     <div>
@@ -63,8 +72,8 @@
                     </div>
                 </div>
                 <div>
-                    <button id="login" class="relative flex justify-center w-full px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md group hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                        Sign in
+                    <button id="login" class="relative flex justify-center w-full px-4 py-2 text-sm font-medium text-white bg-gray-800 border border-gray-600 rounded-md group hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Sign in with token
                     </button>
                 </div>
                 <div class="mt-4 mx-4">
@@ -82,6 +91,63 @@
     </div>
 
     <script>
+        function showError(message) {
+            const errorContainer = document.getElementById("error-container");
+            document.getElementById("error").innerText = message;
+            errorContainer.style.display = "block";
+        }
+
+        // Normalise what the user types/pastes into the XXXX-XXXX format the API hands out.
+        const codeInput = document.getElementById("access-code");
+        codeInput.addEventListener("input", function() {
+            const raw = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+            codeInput.value = raw.length > 4 ? raw.slice(0, 4) + "-" + raw.slice(4) : raw;
+        });
+
+        document.getElementById("code-form").addEventListener("submit", async function(event) {
+            event.preventDefault();
+            document.getElementById("error-container").style.display = "none";
+
+            const code = codeInput.value.trim();
+            if (code.replace("-", "").length !== 8) {
+                showError("Access codes have 8 characters, like ABCD-2345");
+                return;
+            }
+
+            const button = document.getElementById("code-login");
+            button.disabled = true;
+            try {
+                const response = await fetch("https://api.astroid.cc/dashboard/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ code })
+                });
+
+                if (response.status === 200) {
+                    const data = await response.json();
+                    localStorage.setItem("token", data.token);
+                    localStorage.setItem("endpoint_id", data.endpointId);
+                    if (data.expiresAt) localStorage.setItem("session_expires_at", data.expiresAt);
+                    window.location.href = "/dashboard";
+                    return;
+                }
+
+                if (response.status === 401) {
+                    showError("This access code is invalid or has expired. Run /dashboard again for a new one.");
+                } else if (response.status === 429) {
+                    showError("Too many failed attempts. Please wait a few minutes and try again.");
+                } else if (response.status === 400) {
+                    showError("Please enter an access code");
+                } else {
+                    showError("An unexpected error occurred");
+                }
+            } catch (e) {
+                showError("Couldn't reach the Astroid API. Please try again.");
+            } finally {
+                button.disabled = false;
+            }
+        });
+
         document.getElementById("login").onclick = async function() {
             localStorage.setItem("token", document.getElementById("token").value);
             await login();
@@ -159,6 +225,7 @@
                     } else {
                         localStorage.setItem("token", token);
                         localStorage.setItem("endpoint_id", endpoint_id);
+                        localStorage.removeItem("session_expires_at");
                         window.location.href = "/dashboard";
                     }
                 } else if (response.status == 404) {

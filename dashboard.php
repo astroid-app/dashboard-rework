@@ -65,7 +65,7 @@
     <div id="loading-state" class="mt-4 text-lg font-medium">Loading...</div>
     <div id="load_error" class="hidden mt-4 max-w-md rounded-lg border border-red-500 bg-gray-800 p-4 text-center">
       <p id="load_error_text" class="mb-3 text-red-300"></p>
-      <a href="/login.php" onclick="localStorage.removeItem('token');" class="inline-block rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-800">Back to login</a>
+      <a href="/login.php" onclick="localStorage.removeItem('token'); localStorage.removeItem('session_expires_at');" class="inline-block rounded-md bg-blue-900 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-800">Back to login</a>
     </div>
   </div>
 

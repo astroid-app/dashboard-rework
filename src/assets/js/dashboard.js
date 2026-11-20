@@ -1056,7 +1056,10 @@
       loading.textContent = "";
       const box = $("load_error");
       box.classList.remove("hidden");
-      $("load_error_text").textContent = e.status === 401 ? "Your token is invalid or was revoked."
+      $("load_error_text").textContent = e.status === 401
+          ? (token && token.startsWith("dash_")
+            ? "Your dashboard session has expired. Run /dashboard again to get a new access code."
+            : "Your token is invalid or was revoked.")
         : e.status === 403 ? "This endpoint is suspended."
         : e.status === 404 ? "This endpoint doesn't exist."
         : `Couldn't load the endpoint: ${e.message}`;
