@@ -76,7 +76,7 @@
 
   function platformIcon(p, extra = "") {
     return p.img
-      ? el("img", { src: p.img, alt: "", class: `inline-block h-4 w-4 align-[-2px] ${extra}` })
+      ? el("img", { src: p.img, alt: "", width: 16, height: 16, class: `inline-block h-4 w-4 align-[-2px] ${extra}` })
       : el("i", { class: `${p.icon} w-4 text-center ${extra}` });
   }
 

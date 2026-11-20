@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/inc/asset.php'; ?>
 <?php include 'inc/decoration.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -9,9 +10,9 @@
   <title>💖 Astroid Orbit Hub</title>
 
 
-  <link href="/src/styles/output.css" rel="stylesheet">
+  <link href="<?= asset('/src/styles/output.css') ?>" rel="stylesheet">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-  <link rel="stylesheet" href="/src/assets/overrides.css">
+  <link rel="stylesheet" href="<?= asset('/src/assets/overrides.css') ?>">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 

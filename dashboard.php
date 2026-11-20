@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/inc/asset.php'; ?>
 <?php include 'inc/decoration.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -8,9 +9,9 @@
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
   <title>💖 Astroid Orbit Hub | Dashboard</title>
 
-  <link href="/src/styles/output.css" rel="stylesheet">
+  <link href="<?= asset('/src/styles/output.css') ?>" rel="stylesheet">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-  <link rel="stylesheet" href="/src/assets/overrides.css">
+  <link rel="stylesheet" href="<?= asset('/src/assets/overrides.css') ?>">
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
@@ -41,7 +42,7 @@
         <a id="logout" role="button" tabindex="0" style="cursor: pointer;" class="text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
           <i class="fas fa-sign-out-alt pr-2"></i> Logout
         </a>
-        <img id="profileimage" alt="User Profile" class="hidden rounded-full border border-gray-700 w-10 h-10 ml-5" onerror="this.classList.add('hidden');document.getElementById('profileplaceholder').classList.remove('hidden');">
+        <img id="profileimage" alt="User Profile" width="40" height="40" class="hidden rounded-full border border-gray-700 w-10 h-10 ml-5" onerror="this.classList.add('hidden');document.getElementById('profileplaceholder').classList.remove('hidden');">
         <i id="profileplaceholder" class="fas fa-user-circle ml-5 text-4xl text-gray-400" title="User Profile"></i>
         <div class="relative flex items-center ml-5">
           <span id="endpoint_status_pulse" class="inline-block w-3 h-3 bg-gray-500 rounded-full animate-pulse animate-infinite animate-duration-[2000ms] absolute" style="z-index: 2;" title="Endpoint status"></span>
@@ -277,7 +278,7 @@
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 
 -->
-  <script src="/src/assets/js/dashboard.js"></script>
+  <script src="<?= asset('/src/assets/js/dashboard.js') ?>"></script>
 </body>
 
 </html>
