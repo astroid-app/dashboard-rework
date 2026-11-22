@@ -7,6 +7,7 @@
  *  - DELETE /{endpointId}/config?token=   -> partial config; listed list values are REMOVED
  *  - GET    /healthcheck/{endpointId}, POST /healthcheck/{endpointId}/repair
  *  - GET    /channel/name/{platform}?id=  (public, no token)
+ *  - GET    /{endpointId}/statistics?token= -> message totals + per-platform counts
  *
  * Bridges are paired BY POSITION: channels.discord[i] <-> channels.nerimity[i] <-> ...
  * Because POST appends, every change to a list is applied as "DELETE all old values,
@@ -45,7 +46,7 @@
   const SCALAR_KEYS = ["emoji_filtering", "isbeta", "self-user"];
 
   const state = {
-    config: null, meta: null, busy: false, typeDrift: [],
+    config: null, meta: null, stats: null, busy: false, typeDrift: [],
     firstRender: true, // stagger cards in only on the first render
     highlight: null, // bridge index to flash after the next render
     newChips: new Set(), // chip values to zoom in after the next render
@@ -719,6 +720,208 @@
     }
   }
 
+  // ------------------------------------------------------------ statistics
+  /*
+   * GET /{endpointId}/statistics ->
+   *   { endpoint, messages: { total, month, periodStart }, platforms: { counts: {…}, percent: {…} } }
+   * `month` resets on the 1st (UTC); `periodStart` is the unix time (seconds) of that 1st.
+   * `platforms.counts` are messages sent FROM each platform.
+   */
+  const numberFmt = new Intl.NumberFormat("en-US");
+  const fmt = (n) => numberFmt.format(n);
+  const fmtPct = (p) => `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
+  const DAY_MS = 86400000;
+
+  function normalizeStats(d) {
+    const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+    const now = new Date();
+    const currentStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+    const rawStart = d?.messages?.periodStart;
+    let start = typeof rawStart === "number" ? (rawStart < 1e12 ? rawStart * 1000 : rawStart) : Date.parse(rawStart);
+    if (!Number.isFinite(start)) start = currentStart;
+    const counts = Object.fromEntries(PLATFORM_KEYS.map((p) => [p, num(d?.platforms?.counts?.[p])]));
+    return { total: num(d?.messages?.total), month: num(d?.messages?.month), periodStart: start, counts };
+  }
+
+  /** Where we are in the stats month: elapsed share, day number, length in days. */
+  function monthProgress(startMs) {
+    const s = new Date(startMs);
+    const end = Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 1);
+    const days = Math.round((end - startMs) / DAY_MS);
+    const elapsedMs = Math.min(Math.max(Date.now() - startMs, 0), end - startMs);
+    return {
+      name: s.toLocaleString("en-US", { month: "long", timeZone: "UTC" }),
+      days,
+      elapsedDays: elapsedMs / DAY_MS,
+      day: Math.min(days, Math.floor(elapsedMs / DAY_MS) + 1),
+      share: elapsedMs / (end - startMs),
+    };
+  }
+
+  function statTile(label, value, sub, extra = null, delay = 0) {
+    return el("div", { class: "card-in flex flex-col rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg", style: `animation-delay: ${delay}ms;` },
+      el("p", { class: "text-sm text-gray-400", text: label }),
+      el("p", { class: "mt-1 truncate text-3xl font-semibold tabular-nums tracking-tight" }, value),
+      sub ? el("p", { class: "mt-1 text-xs text-gray-400" }, sub) : null,
+      extra);
+  }
+
+  // One tooltip shared by every chart mark; follows the pointer, or sits under a focused mark.
+  function bindTip(node, lines) {
+    const tip = $("stats_tip");
+    const show = (x, y) => {
+      tip.replaceChildren(...lines.map((l, i) => el("div", { class: i ? "text-gray-300" : "font-semibold", text: l })));
+      tip.classList.remove("hidden");
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = `${Math.max(8, Math.min(x + 14, window.innerWidth - w - 8))}px`;
+      tip.style.top = `${y + 18 + h > window.innerHeight ? y - h - 12 : y + 18}px`;
+    };
+    const hide = () => tip.classList.add("hidden");
+    node.addEventListener("mousemove", (e) => show(e.clientX, e.clientY));
+    node.addEventListener("mouseleave", hide);
+    node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); show(r.left + 24, r.bottom - 12); });
+    node.addEventListener("blur", hide);
+  }
+
+  /** Space-themed loader covering the whole statistics section: a moon orbiting a planet. */
+  function renderStatsLoader() {
+    // [left %, top %, delay ms] for the twinkling stars around the planet
+    const STARS = [[8, 18, 0], [86, 12, 400], [18, 82, 800], [92, 70, 200], [50, 4, 600], [4, 52, 1000], [74, 92, 300]];
+    $("stats_period").textContent = "";
+    $("stats_body").replaceChildren(
+      el("div", { class: "stats-loader card-in flex flex-col items-center justify-center rounded-lg border border-gray-700 bg-gray-800 py-12 shadow-lg", role: "status" },
+        el("div", { class: "sl-scene", "aria-hidden": "true" },
+          STARS.map(([x, y, d]) => el("span", { class: "sl-star", style: `left: ${x}%; top: ${y}%; animation-delay: ${d}ms;` })),
+          el("div", { class: "sl-orbit" }, el("span", { class: "sl-moon" })),
+          el("div", { class: "sl-planet" })),
+        el("p", { class: "mt-6 text-sm text-gray-400", text: "Fetching statistics…" })));
+  }
+
+  function renderStatsError(err) {
+    $("stats_period").textContent = "";
+    $("stats_body").replaceChildren(
+      el("div", { class: "card-in flex flex-wrap items-center gap-3 rounded-lg border border-red-500 bg-red-500/10 p-4 text-sm" },
+        el("i", { class: "fas fa-times-circle text-red-400" }),
+        el("span", { class: "flex-1 text-red-200", text: "Couldn't load the statistics: " + describeApiError(err) }),
+        el("button", { class: "rounded-md border border-red-400 px-3 py-1.5 text-red-200 hover:bg-red-500/20", onclick: () => loadStats() },
+          el("i", { class: "fas fa-redo pr-2" }), "Retry")));
+  }
+
+  function renderStats(s) {
+    const m = monthProgress(s.periodStart);
+    $("stats_period").textContent = `Month resets on the 1st (UTC) · ${m.name}, day ${m.day} of ${m.days}`;
+
+    // ---- tiles
+    const enoughData = m.elapsedDays >= 1; // a projection from a few hours is noise
+    const projected = enoughData ? Math.round(s.month / m.share) : null;
+    const perDay = enoughData ? s.month / m.elapsedDays : null;
+    const monthPct = Math.round(m.share * 100);
+    const meter = el("div", { class: "mt-3" },
+      el("div", {
+        class: "viz-track h-1.5 w-full overflow-hidden rounded-full", role: "meter",
+        "aria-valuemin": 0, "aria-valuemax": m.days, "aria-valuenow": m.day,
+        "aria-label": `${m.name}: day ${m.day} of ${m.days}`,
+      }, el("div", { class: "viz-bar h-full rounded-full", style: `width: ${monthPct}%;` })),
+      el("p", { class: "mt-1 text-xs text-gray-400", text: `${monthPct}% of ${m.name} elapsed` }));
+
+    const tracked = PLATFORM_KEYS.reduce((a, p) => a + s.counts[p], 0);
+    const ranked = PLATFORMS.map((p) => ({ p, count: s.counts[p.key], pct: tracked ? (s.counts[p.key] / tracked) * 100 : 0 }))
+      .sort((a, b) => b.count - a.count); // stable: ties keep platform order
+    const top = tracked ? ranked[0] : null;
+
+    const tiles = el("div", { class: "mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" },
+      statTile("Messages bridged", fmt(s.total), "All time", null, 160),
+      statTile(`This month`, fmt(s.month),
+        s.total ? `${fmtPct((s.month / s.total) * 100)} of all-time messages` : `Since ${m.name} 1`, null, 200),
+      statTile(`Projected for ${m.name}`, projected === null ? "—" : fmt(projected),
+        perDay === null ? "Available from day 2 of the month" : `At the current pace of ~${fmt(Math.round(perDay))} a day`, meter, 240),
+      statTile("Busiest platform",
+        top ? el("span", { class: "inline-flex items-center gap-2" }, platformIcon(top.p, "!h-7 !w-7 text-2xl"), top.p.label) : "—",
+        top ? `${fmtPct(top.pct)} of messages are sent from ${top.p.label}` : "No messages yet", null, 280));
+
+    // ---- messages by platform: ranked bars, one hue, values printed on every row
+    const card = el("div", { class: "card-in rounded-lg border border-gray-700 bg-gray-800 p-4 shadow-lg", style: "animation-delay: 320ms;" },
+      el("div", { class: "mb-4 flex flex-wrap items-baseline justify-between gap-2" },
+        el("h3", { class: "font-semibold", text: "Messages by platform" }),
+        el("span", { class: "text-xs text-gray-400", text: "Where bridged messages were sent from, all time" })));
+
+    if (!tracked) {
+      card.append(el("p", { class: "rounded-md border border-dashed border-gray-600 p-6 text-center text-sm text-gray-400",
+        text: s.total
+          ? "No platform has been recorded for this endpoint's messages yet."
+          : "No messages have been bridged yet. Statistics appear once messages flow through your bridges." }));
+    } else {
+      const max = ranked[0].count;
+      const bars = [];
+      const list = el("ul", { class: "space-y-3" }, ranked.map(({ p, count, pct }, i) => {
+        const width = count ? Math.max((count / max) * 100, 0.75) : 0;
+        const bar = el("div", { class: "viz-bar h-full rounded-r", style: "width: 0%;" });
+        bars.push([bar, width]);
+        const row = el("li", {
+          tabindex: 0,
+          class: `-mx-2 rounded-md px-2 py-1 outline-none hover:bg-gray-700/40 focus-visible:ring-2 focus-visible:ring-blue-400 ${count ? "" : "opacity-60"}`,
+          "aria-label": `${p.label}: ${fmt(count)} messages, ${fmtPct(pct)}`,
+        },
+          el("div", { class: "mb-1 flex items-center gap-2 text-sm" },
+            el("span", { class: "text-gray-300" }, platformIcon(p)),
+            el("span", { class: "font-medium", text: p.label }),
+            el("span", { class: "ml-auto tabular-nums", text: fmt(count) }),
+            el("span", { class: "w-12 text-right text-xs tabular-nums text-gray-400", text: fmtPct(pct) })),
+          // Bar sits on a hairline baseline; the rounded end is the data end.
+          el("div", { class: "h-2.5 border-l border-gray-500" }, bar));
+        bindTip(row, [p.label, `${fmt(count)} messages`, `${fmtPct(pct)} of messages with a platform`, `Rank ${i + 1} of ${ranked.length}`]);
+        return row;
+      }));
+      card.append(list);
+      // Grow the bars in on the next frame so the width transition plays.
+      requestAnimationFrame(() => requestAnimationFrame(() => bars.forEach(([b, w]) => { b.style.width = `${w}%`; })));
+
+      if (tracked < s.total) {
+        card.append(el("p", { class: "mt-4 text-xs text-gray-400",
+          text: `${fmt(s.total - tracked)} of ${fmt(s.total)} messages have no platform recorded, so they aren't included above.` }));
+      }
+
+      // Table view of the same numbers.
+      card.append(el("details", { class: "mt-4 text-sm" },
+        el("summary", { class: "cursor-pointer select-none text-gray-400 hover:text-white", text: "Show as table" }),
+        el("table", { class: "mt-2 w-full text-left tabular-nums" },
+          el("thead", { class: "text-xs text-gray-400" }, el("tr", {},
+            el("th", { class: "py-1 font-medium", text: "Platform" }),
+            el("th", { class: "py-1 text-right font-medium", text: "Messages" }),
+            el("th", { class: "py-1 text-right font-medium", text: "Share" }))),
+          el("tbody", { class: "divide-y divide-gray-700" },
+            ranked.map(({ p, count, pct }) => el("tr", {},
+              el("td", { class: "py-1.5", text: p.label }),
+              el("td", { class: "py-1.5 text-right", text: fmt(count) }),
+              el("td", { class: "py-1.5 text-right", text: fmtPct(pct) }))),
+            el("tr", { class: "font-semibold" },
+              el("td", { class: "py-1.5", text: "Total" }),
+              el("td", { class: "py-1.5 text-right", text: fmt(tracked) }),
+              el("td", { class: "py-1.5 text-right", text: "100%" }))))));
+    }
+
+    $("stats_body").replaceChildren(tiles, card);
+  }
+
+  let statsRequest = 0;
+  async function loadStats() {
+    const id = ++statsRequest;
+    renderStatsLoader();
+    try {
+      const data = await api(`/${endpointId}/statistics`);
+      if (id !== statsRequest) return; // a newer load is running
+      state.stats = normalizeStats(data);
+      renderStats(state.stats);
+    } catch (e) {
+      if (id !== statsRequest) return;
+      if (state.stats) {
+        // Keep showing the last numbers we had.
+        renderStats(state.stats);
+        toast("Couldn't refresh the statistics: " + describeApiError(e), "error");
+      } else renderStatsError(e);
+    }
+  }
+
   // ---------------------------------------------------------- bridge modal
   let editingIndex = null;
 
@@ -965,7 +1168,7 @@
   function wire() {
     $("add").addEventListener("click", () => state.config && openBridgeModal(null));
     $("add_bridge_btn").addEventListener("click", () => openBridgeModal(null));
-    $("refresh_btn").addEventListener("click", async () => { resetChannelNames(); if (await reload({ quiet: true })) toast("Config reloaded.", "success", 2000); healthCheck(); });
+    $("refresh_btn").addEventListener("click", async () => { resetChannelNames(); if (await reload({ quiet: true })) toast("Config reloaded.", "success", 2000); healthCheck(); loadStats(); });
     $("repair_btn").addEventListener("click", repairEndpoint);
 
     $("bridge_save").addEventListener("click", saveBridge);
@@ -1068,6 +1271,7 @@
     $("loader").classList.add("hidden");
     $("main").classList.remove("hidden");
     healthCheck();
+    loadStats();
   }
 
   init();

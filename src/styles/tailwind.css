@@ -42,6 +42,40 @@
 
   /* Health dot color changes smoothly */
   .oh #endpoint_status_pulse, .oh #endpoint_status_ping { transition: background-color 400ms ease; }
+
+  /* Statistics charts. One hue for magnitude (validated against the gray-800 card surface). */
+  .oh {
+    --viz-bar: #3987e5;
+    --viz-track: rgb(57 135 229 / 0.18);
+  }
+  .oh .viz-bar { background: var(--viz-bar); transition: width 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .oh .viz-track { background: var(--viz-track); }
+  /* Statistics loader: a moon orbiting a planet among twinkling stars */
+  .oh .stats-loader { min-height: 18rem; }
+  .oh .sl-scene { position: relative; width: 128px; height: 128px; }
+  .oh .sl-planet {
+    position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 9999px; background: rgb(107 114 128); /* gray-500 */
+  }
+  .oh .sl-orbit {
+    position: absolute; inset: 14px; border-radius: 9999px;
+    border: 1px dashed rgb(107 114 128 / 0.6);
+    animation: oh-orbit 2.4s linear infinite;
+  }
+  .oh .sl-moon {
+    position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; margin-left: -6px;
+    border-radius: 9999px; background: rgb(209 213 219); /* gray-300 */
+  }
+  .oh .sl-star {
+    position: absolute; width: 3px; height: 3px; border-radius: 9999px; background: rgb(156 163 175); /* gray-400 */
+    animation: oh-twinkle 1.6s ease-in-out infinite;
+  }
+  .oh #stats_tip {
+    position: fixed; z-index: 650; pointer-events: none; max-width: 16rem;
+    border: 1px solid rgb(75 85 99); border-radius: 0.375rem; background: rgb(17 24 39);
+    padding: 0.5rem 0.75rem; font-size: 0.8125rem; line-height: 1.35; color: #fff;
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.4);
+  }
 }
 
 @keyframes oh-fade-in { from { opacity: 0; } }
@@ -54,6 +88,8 @@
   60%  { box-shadow: 0 0 0 10px rgb(59 130 246 / 0); border-color: rgb(96 165 250); }
   100% { box-shadow: 0 0 0 0 rgb(59 130 246 / 0); }
 }
+@keyframes oh-orbit { to { transform: rotate(360deg); } }
+@keyframes oh-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.2); } }
 @keyframes oh-pending { 50% { opacity: 0.45; transform: scale(0.985); } }
 @keyframes oh-chip-in { from { opacity: 0; transform: scale(0.6); } }
 @keyframes oh-chip-out { to { opacity: 0; transform: scale(0.6); } }

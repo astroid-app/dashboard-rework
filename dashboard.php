@@ -102,6 +102,15 @@
       <div id="bridges" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
     </section>
 
+    <!-- Statistics -->
+    <section class="mb-10" aria-labelledby="stats_title">
+      <div class="card-in mb-4 flex flex-wrap items-baseline justify-between gap-2" style="animation-delay: 140ms;">
+        <h2 id="stats_title" class="text-xl font-semibold"><i class="fas fa-chart-bar pr-2"></i>Statistics</h2>
+        <span id="stats_period" class="text-sm text-gray-400"></span>
+      </div>
+      <div id="stats_body" aria-live="polite"></div>
+    </section>
+
     <!-- Settings -->
     <h2 class="card-in mb-4 text-xl font-semibold" style="animation-delay: 200ms;"><i class="fas fa-sliders-h pr-2"></i>Settings</h2>
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -239,7 +248,9 @@
     </div>
   </div>
 
-  <div id="toasts" class="pointer-events-none fixed bottom-4 right-4 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0" style="z-index: 600;" aria-live="polite"></div>
+  <div id="stats_tip" role="tooltip" class="hidden"></div>
+
+  <div id="toasts"class="pointer-events-none fixed bottom-4 right-4 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0" style="z-index: 600;" aria-live="polite"></div>
 
   <?php include 'inc/scripts.php'; ?>
 
