@@ -23,8 +23,8 @@
   const PLATFORMS = [
     { key: "discord", label: "Discord", icon: "fab fa-discord", lookup: true, idPattern: /^\d{15,21}$/, idHint: "a numeric Discord ID" },
     { key: "guilded", label: "Guilded", icon: "fab fa-guilded", lookup: false, idPattern: /^[0-9a-f-]{8,36}$/i, idHint: "a Guilded channel UUID" },
-    { key: "revolt", label: "Stoat (Revolt)", icon: "fas fa-comments", lookup: true, idPattern: /^[0-9A-HJKMNP-TV-Z]{26}$/i, idHint: "a 26-character Stoat/Revolt ID" },
-    { key: "nerimity", label: "Nerimity", img: "/nerimity.png", lookup: true, idPattern: /^\d{5,21}$/, idHint: "a numeric Nerimity ID" },
+    { key: "revolt", label: "Stoat (Revolt)", img: "/stoat.svg", lookup: true, idPattern: /^[0-9A-HJKMNP-TV-Z]{26}$/i, idHint: "a 26-character Stoat/Revolt ID" },
+    { key: "nerimity", label: "Nerimity", img: "/nerimity.svg", lookup: true, idPattern: /^\d{5,21}$/, idHint: "a numeric Nerimity ID" },
   ];
   const PLATFORM_KEYS = PLATFORMS.map((p) => p.key);
   const PLATFORM_BY_KEY = Object.fromEntries(PLATFORMS.map((p) => [p.key, p]));
@@ -77,7 +77,12 @@
 
   function platformIcon(p, extra = "") {
     return p.img
-      ? el("img", { src: p.img, alt: "", width: 16, height: 16, class: `inline-block h-4 w-4 align-[-2px] ${extra}` })
+      ? // Monochrome logo used as a mask so it inherits the text color (like the FA icons).
+        el("span", {
+          "aria-hidden": "true",
+          class: `inline-block h-4 w-4 align-[-2px] ${extra}`,
+          style: `background-color:currentColor;-webkit-mask:url(${p.img}) center/contain no-repeat;mask:url(${p.img}) center/contain no-repeat`,
+        })
       : el("i", { class: `${p.icon} w-4 text-center ${extra}` });
   }
 
