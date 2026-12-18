@@ -230,18 +230,11 @@
                     var data = await response.json();
                     console.log(data);
                     console.log(data.config.isbeta);
-                    if (data.config.isbeta != true) {
-                        if (errorContainer) {
-                            errorContainer.style.display = "block";
-                            document.getElementById("error").innerText =
-                                "Only beta endpoints are supported at the moment";
-                        }
-                    } else {
-                        localStorage.setItem("token", token);
-                        localStorage.setItem("endpoint_id", endpoint_id);
-                        localStorage.removeItem("session_expires_at");
-                        window.location.href = "/dashboard";
-                    }
+                    localStorage.setItem("token", token);
+                    localStorage.setItem("endpoint_id", endpoint_id);
+                    localStorage.removeItem("session_expires_at");
+                    window.location.href = "/dashboard";
+                    
                 } else if (response.status == 404) {
                     if (errorContainer) {
                         errorContainer.style.display = "block";
