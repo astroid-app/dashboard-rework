@@ -5,9 +5,6 @@
         <span class="sr-only">Astroid</span>
         <img class="h-10 w-auto" src="/src/assets/img/Astroid-banner.png" alt="">
         Orbit Hub
-      <span id="beta_badge" class="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-900 text-red-200">
-        BETA
-      </span>
       </a>
     </div>
     <div class="flex lg:flex-1 justify-end">

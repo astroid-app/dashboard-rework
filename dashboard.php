@@ -30,9 +30,8 @@
       <div class="flex lg:flex-1">
         <a href="/" class="-m-1.5 p-1.5 text-blue-300">
           <span class="sr-only">Astroid</span>
-          <img class="h-10 w-auto" src="/src/assets/img/Astroid-banner.png" alt="">
+          <img class="h-10 w-auto" src="https://astroid.cc/src/assets/img/astroid_banner_crop.png" alt="">
           Orbit Hub
-          <span id="beta_badge" class="hidden ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-900 text-blue-200">BETA</span>
         </a>
       </div>
       <div class="flex flex-wrap items-center justify-end gap-y-2 lg:flex-1">
@@ -42,8 +41,7 @@
         <a id="logout" role="button" tabindex="0" style="cursor: pointer;" class="text-white bg-blue-900 hover:bg-blue-700 focus:outline-none border border-blue-400 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-md px-4 py-2">
           <i class="fas fa-sign-out-alt pr-2"></i> Logout
         </a>
-        <img id="profileimage" alt="User Profile" width="40" height="40" class="hidden rounded-full border border-gray-700 w-10 h-10 ml-5" onerror="this.classList.add('hidden');document.getElementById('profileplaceholder').classList.remove('hidden');">
-        <i id="profileplaceholder" class="fas fa-user-circle ml-5 text-4xl text-gray-400" title="User Profile"></i>
+        <img id="profileimage" alt="User Profile" width="40" height="40" class="hidden rounded-full border border-gray-700 w-10 h-10 ml-5" onerror="this.classList.add('hidden');">
         <div class="relative flex items-center ml-5">
           <span id="endpoint_status_pulse" class="inline-block w-3 h-3 bg-gray-500 rounded-full animate-pulse animate-infinite animate-duration-[2000ms] absolute" style="z-index: 2;" title="Endpoint status"></span>
           <span id="endpoint_status_ping" class="inline-block w-3 h-3 bg-gray-500 rounded-full animate-ping animate-infinite animate-duration-[2000ms] absolute" style="z-index: 1;" title="Endpoint status"></span>
@@ -244,6 +242,18 @@
         <button type="button" data-close="json-modal" class="rounded-md bg-gray-700 px-4 py-2 hover:bg-gray-600">Close</button>
         <button type="button" id="json_review_btn" class="rounded-md bg-blue-900 px-4 py-2 font-semibold text-blue-300 hover:bg-blue-800"><i class="fas fa-check-double pr-2"></i>Check &amp; review</button>
         <button type="button" id="json_send" data-save disabled class="hidden rounded-md bg-green-600 px-4 py-2 hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-paper-plane pr-2"></i>Send to API</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation dialog (replaces the browser's confirm()); kept last so it stacks above other modals -->
+  <div id="confirm-modal" data-modal class="fixed inset-0 hidden flex items-center justify-center bg-gray-900 bg-opacity-75 p-4 modal-backdrop" style="z-index: 550;" role="alertdialog" aria-modal="true" aria-labelledby="confirm_title" aria-describedby="confirm_body">
+    <div id="confirm_panel" class="w-full max-w-md rounded-lg border border-gray-700 bg-gray-800 p-6 text-white shadow-lg">
+      <h2 id="confirm_title" class="mb-3 text-lg font-bold"></h2>
+      <div id="confirm_body" class="mb-5 space-y-2 text-sm text-gray-300"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="confirm_cancel" class="rounded-md bg-gray-700 px-4 py-2 hover:bg-gray-600">Cancel</button>
+        <button type="button" id="confirm_ok" class="rounded-md px-4 py-2 font-semibold"></button>
       </div>
     </div>
   </div>

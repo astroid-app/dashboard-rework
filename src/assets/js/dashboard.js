@@ -8,6 +8,8 @@
  *  - GET    /healthcheck/{endpointId}, POST /healthcheck/{endpointId}/repair
  *  - GET    /channel/name/{platform}?id=  (public, no token)
  *  - GET    /{endpointId}/statistics?token= -> message totals + per-platform counts
+ *  - POST   /{endpointId}/test?token=   { channel_id } -> posts a test message in every channel of
+ *           the bridge holding that channel; 200 all sent, 207 some sent, 502 none sent
  *
  * Bridges are paired BY POSITION: channels.discord[i] <-> channels.nerimity[i] <-> ...
  * Because POST appends, every change to a list is applied as "DELETE all old values,
@@ -28,6 +30,8 @@
   ];
   const PLATFORM_KEYS = PLATFORMS.map((p) => p.key);
   const PLATFORM_BY_KEY = Object.fromEntries(PLATFORMS.map((p) => [p.key, p]));
+  // Platforms the API's bridge test can post to (it skips Guilded). Order matches the API's lookup order.
+  const TEST_PLATFORMS = ["discord", "nerimity", "revolt"];
 
   // Config schema, used for the type check before anything is sent.
   const SCHEMA = {
@@ -50,6 +54,9 @@
     firstRender: true, // stagger cards in only on the first render
     highlight: null, // bridge index to flash after the next render
     newChips: new Set(), // chip values to zoom in after the next render
+    tests: new Map(), // bridge index -> { at, results } from the last bridge test
+    testing: new Set(), // bridge indexes with a test in flight
+    configVersion: 0, // bumped on every save; test results from an older version are dropped
   };
   const nameCache = new Map();
 
@@ -58,6 +65,7 @@
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const shorten = (s, max) => (s.length > max ? s.slice(0, max - 1) + "…" : s);
 
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -117,10 +125,11 @@
 
   // -------------------------------------------------------------------- api
   class ApiError extends Error {
-    constructor(message, status, details) {
+    constructor(message, status, details, data) {
       super(message);
       this.status = status;
       this.details = details;
+      this.data = data; // full response body, e.g. per-platform results of a failed bridge test
     }
   }
 
@@ -138,7 +147,7 @@
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) {
       const msg = (data && data.message) || `Request failed (${res.status})`;
-      throw new ApiError(msg, res.status, data && data.details);
+      throw new ApiError(msg, res.status, data && data.details, data);
     }
     return data;
   }
@@ -461,6 +470,9 @@
     const plan = planChanges(prev, next, state.typeDrift);
     if (!plan.changes.length) { toast("Nothing changed.", "info", 2500); return true; }
 
+    // Saving can move bridges to other positions, so old test results no longer apply.
+    state.configVersion++;
+    state.tests.clear();
     setBusy(true);
     let deleted = false;
     try {
@@ -558,7 +570,12 @@
   }
 
   async function repairEndpoint() {
-    if (!confirm("Run the endpoint repair? This adds any missing config keys with default values. Existing values are kept.")) return;
+    if (!(await askConfirm({
+      title: "Run the endpoint repair?",
+      message: "This adds any missing config keys with default values. Existing values are kept.",
+      confirmLabel: "Run repair",
+      confirmIcon: "fa-wrench",
+    }))) return;
     try {
       const d = await api(`/healthcheck/${endpointId}/repair`, { method: "POST" });
       toast((d && d.message) || "Repair initiated.", "success");
@@ -577,7 +594,6 @@
   function render() {
     const cfg = state.config;
     $("endpoint_label").textContent = endpointId;
-    $("beta_badge").classList.toggle("hidden", !cfg.isbeta);
     renderBridges(cfg);
     renderChips("blacklisted-words", cfg.blacklist, "blacklist", "No blacklisted words yet.");
     renderChips("allowed-ids-list", cfg["allowed-ids"], "allowed-ids", "No allowed IDs. Messages from bots and webhooks are not bridged.");
@@ -609,9 +625,11 @@
     }
 
     for (let i = 0; i < n; i++) {
+      const test = state.tests.get(i);
       const rows = PLATFORMS.map((p) => {
         const id = cfg.channels[p.key][i] || "";
         const hook = cfg.webhooks[p.key][i] || "";
+        const result = test && id ? test.results.find((r) => r.platform === p.key) : null;
         let nameEl;
         if (!id) {
           nameEl = el("span", { class: "italic text-gray-500", text: "Not linked" });
@@ -644,8 +662,10 @@
           el("span", { class: "mt-0.5 text-gray-300", title: p.label }, platformIcon(p)),
           el("div", { class: "min-w-0 flex-1" },
             el("div", { class: "flex items-center gap-2 text-sm" }, nameEl,
-              hook ? el("i", { class: "fas fa-link text-xs text-green-400", title: "Webhook configured" }) : null),
-            id ? el("div", { class: "truncate font-mono text-xs text-gray-400", title: id, text: id }) : null));
+              hook ? el("i", { class: "fas fa-link text-xs text-green-400", title: "Webhook configured" }) : null,
+              test && id ? testIcon(p, result) : null),
+            id ? el("div", { class: "truncate font-mono text-xs text-gray-400", title: id, text: id }) : null,
+            result && !result.ok ? el("div", { class: "mt-0.5 break-words text-xs text-red-300", title: result.error || "", text: shorten(result.error || "Sending failed", 140) }) : null));
       });
       const linked = PLATFORM_KEYS.filter((p) => cfg.channels[p][i]).length;
       const animClass = state.firstRender ? "card-in" : state.highlight === i ? "flash" : "";
@@ -658,9 +678,11 @@
           el("h3", { class: "font-semibold", text: `Bridge #${i + 1}` }),
           linked < 2 ? el("span", { class: "rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs text-yellow-300 ring-1 ring-inset ring-yellow-500/30", title: "A bridge needs at least two platforms to relay messages", text: "Only 1 platform" }) : null),
         el("div", { class: "flex-1 divide-y divide-gray-700" }, rows),
+        test ? testSummary(test) : null,
         el("div", { class: "mt-3 flex gap-2" },
           el("button", { class: "flex-1 rounded-md bg-blue-900 px-3 py-1.5 text-sm font-semibold text-blue-300 hover:bg-blue-800", onclick: () => openBridgeModal(i) },
             el("i", { class: "fas fa-pen pr-2" }), "Edit"),
+          testButton(cfg, i),
           el("button", { "data-save": true, class: "rounded-md bg-gray-700 px-3 py-1.5 text-sm text-red-300 hover:bg-red-800 hover:text-white", title: "Delete bridge", "aria-label": `Delete bridge ${i + 1}`, onclick: () => deleteBridge(i) },
             el("i", { class: "fas fa-trash" }))));
       wrap.append(card);
@@ -927,24 +949,161 @@
     }
   }
 
+  // ----------------------------------------------------------- bridge test
+  /** The channel ID sent to the test endpoint: the first channel of this bridge the test can reach. */
+  function testChannel(cfg, index) {
+    for (const p of TEST_PLATFORMS) if (cfg.channels[p][index]) return cfg.channels[p][index];
+    return null;
+  }
+
+  function testButton(cfg, i) {
+    const running = state.testing.has(i);
+    const canTest = testChannel(cfg, i) !== null;
+    return el("button", {
+      "data-save": true,
+      class: "rounded-md bg-gray-700 px-3 py-1.5 text-sm text-blue-300 hover:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-50",
+      title: canTest ? "Send a test message to every channel of this bridge" : "Link a Discord, Nerimity or Stoat channel to test this bridge",
+      "aria-label": `Test bridge ${i + 1}`,
+      disabled: running || !canTest || state.busy,
+      onclick: () => testBridge(i),
+    }, el("i", { class: running ? "fas fa-circle-notch fa-spin" : "fas fa-vial" }));
+  }
+
+  function testIcon(p, result) {
+    if (!result) {
+      return el("i", { class: "fas fa-minus-circle text-xs text-gray-500", title: `${p.label} isn't covered by the bridge test` });
+    }
+    return result.ok
+      ? el("i", { class: "fas fa-check-circle text-xs text-green-400", title: "Test message delivered" })
+      : el("i", { class: "fas fa-times-circle text-xs text-red-400", title: `Test message failed: ${result.error || "unknown error"}` });
+  }
+
+  function testSummary(test) {
+    const sent = test.results.filter((r) => r.ok).length;
+    const total = test.results.length;
+    const color = sent === total ? "text-green-300" : sent ? "text-yellow-300" : "text-red-300";
+    const time = new Date(test.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return el("p", { class: `mt-2 text-xs ${color}`, role: "status" },
+      el("i", { class: "fas fa-vial pr-2" }), `Tested at ${time}: ${sent} of ${total} delivered`);
+  }
+
+  async function testBridge(index) {
+    if (state.testing.has(index) || state.busy) return;
+    const cfg = state.config;
+    const channelId = testChannel(cfg, index);
+    if (!channelId) return;
+    const targets = TEST_PLATFORMS.filter((p) => cfg.channels[p][index]).map((p) => PLATFORM_BY_KEY[p].label);
+    const confirmed = await askConfirm({
+      title: `Send a test message to bridge #${index + 1}?`,
+      message: `Astroid posts a visible test message in ${targets.length > 1 ? "each linked channel" : "the linked channel"}:`,
+      details: cfg.channels.guilded[index] ? [...targets, "Guilded (not tested, the API can't post there)"] : targets,
+      confirmLabel: "Send test",
+      confirmIcon: "fa-vial",
+    });
+    // The config or a save may have changed while the dialog was open.
+    if (!confirmed || state.testing.has(index) || state.busy || testChannel(state.config, index) !== channelId) return;
+
+    const version = state.configVersion;
+    state.testing.add(index);
+    renderBridges(state.config);
+    let data = null;
+    let failure = null;
+    try {
+      data = await api(`/${endpointId}/test`, { method: "POST", body: { channel_id: channelId } });
+    } catch (e) {
+      // 502 = nothing was delivered; the body still lists why per platform.
+      if (e instanceof ApiError && e.data && Array.isArray(e.data.results)) data = e.data;
+      else failure = e;
+    }
+    state.testing.delete(index);
+
+    if (failure) {
+      const hint = failure.status === 404 ? "\nReload the config, the bridge may have changed elsewhere." : "";
+      toast(`Couldn't test bridge #${index + 1}: ${describeApiError(failure)}${hint}`, "error", 8000);
+      renderBridges(state.config);
+      return;
+    }
+
+    const results = data.results.filter((r) => r && typeof r.platform === "string");
+    const tested = Number.isInteger(data.bridge?.index) ? data.bridge.index : index;
+    if (version === state.configVersion) state.tests.set(tested, { at: Date.now(), results });
+    renderBridges(state.config);
+
+    const label = (r) => PLATFORM_BY_KEY[r.platform]?.label || r.platform;
+    const ok = results.filter((r) => r.ok);
+    const failed = results.filter((r) => !r.ok);
+    const moved = tested !== index ? `\nNote: the API tested bridge #${tested + 1}, not #${index + 1}. Reload the config.` : "";
+    if (!failed.length) {
+      toast(`Bridge #${tested + 1}: test message delivered to ${ok.map(label).join(", ")}.${moved}`, moved ? "warning" : "success");
+    } else {
+      const lines = failed.map((r) => `• ${label(r)}: ${r.error || "sending failed"}`).join("\n");
+      toast(`Bridge #${tested + 1}: ${ok.length ? `delivered to ${ok.map(label).join(", ")}, but failed for` : "test message failed for"}:\n${lines}${moved}`, ok.length ? "warning" : "error", 0);
+    }
+  }
+
   // ---------------------------------------------------------- bridge modal
   let editingIndex = null;
 
-  function openModal(id) {
+  function openModal(id, focusTarget = null) {
     const m = $(id);
     m.classList.remove("is-closing", "hidden");
-    const first = m.querySelector("input:not(.sr-only), textarea, button");
+    const first = focusTarget || m.querySelector("input:not(.sr-only), textarea, button");
     if (first) setTimeout(() => first.focus(), 50);
   }
   function closeModal(id) {
     const m = $(id);
     if (m.classList.contains("hidden") || m.classList.contains("is-closing")) return;
+    // Closing the confirmation dialog any other way (Escape, Cancel) counts as "no".
+    if (id === "confirm-modal" && confirmResolve) { settleConfirm(false); return; }
     m.classList.add("is-closing");
     setTimeout(() => {
       if (!m.classList.contains("is-closing")) return; // re-opened meanwhile
       m.classList.add("hidden");
       m.classList.remove("is-closing");
     }, 170);
+  }
+
+  // ---------------------------------------------------- confirmation dialog
+  /*
+   * In-page replacement for window.confirm(). Resolves true when confirmed, false when
+   * cancelled (Cancel button or Escape).
+   *   tone: "info" | "warning" | "danger"   details: extra lines shown as a bullet list
+   */
+  const CONFIRM_TONES = {
+    info: { border: "border-gray-700", title: "text-white", icon: "fa-question-circle text-blue-300", button: "bg-blue-900 text-blue-300 hover:bg-blue-800" },
+    warning: { border: "border-yellow-500", title: "text-yellow-300", icon: "fa-exclamation-triangle", button: "bg-yellow-600 text-white hover:bg-yellow-500" },
+    danger: { border: "border-red-500", title: "text-red-300", icon: "fa-exclamation-triangle", button: "bg-red-600 text-white hover:bg-red-500" },
+  };
+  let confirmResolve = null;
+  let confirmReturnFocus = null;
+
+  function askConfirm({ title, message = "", details = [], confirmLabel = "Confirm", confirmIcon = "fa-check", tone = "info" }) {
+    if (confirmResolve) settleConfirm(false); // only one question at a time
+    const t = CONFIRM_TONES[tone] || CONFIRM_TONES.info;
+    $("confirm_panel").className = `w-full max-w-md rounded-lg border ${t.border} bg-gray-800 p-6 text-white shadow-lg`;
+    const titleEl = $("confirm_title");
+    titleEl.className = `mb-3 text-lg font-bold ${t.title}`;
+    titleEl.replaceChildren(el("i", { class: `fas ${t.icon} pr-2` }), title);
+    $("confirm_body").replaceChildren(
+      ...String(message).split("\n").filter(Boolean).map((line) => el("p", { text: line })),
+      details.length ? el("ul", { class: "list-disc space-y-1 pl-5" }, details.map((d) => el("li", { text: d }))) : null);
+    const ok = $("confirm_ok");
+    ok.className = `rounded-md px-4 py-2 font-semibold ${t.button}`;
+    ok.replaceChildren(el("i", { class: `fas ${confirmIcon} pr-2` }), confirmLabel);
+    confirmReturnFocus = document.activeElement;
+    // Destructive actions default to Cancel so a stray Enter doesn't confirm them.
+    openModal("confirm-modal", tone === "danger" ? $("confirm_cancel") : ok);
+    return new Promise((resolve) => { confirmResolve = resolve; });
+  }
+
+  function settleConfirm(value) {
+    const resolve = confirmResolve;
+    confirmResolve = null;
+    closeModal("confirm-modal");
+    const back = confirmReturnFocus;
+    confirmReturnFocus = null;
+    if (back && back.isConnected && typeof back.focus === "function") back.focus();
+    if (resolve) resolve(value);
   }
 
   function openBridgeModal(index) {
@@ -1005,8 +1164,21 @@
     if (problems.length) { replay(box, "shake-x"); return; }
 
     const formatWarnings = validateConfig(next).warnings.filter((w) => /^channels\./.test(w.path) && w.path.endsWith(`[${index}]`));
-    if (linked === 1 && !confirm("Only one platform is linked, so this bridge won't relay messages yet. Save anyway?")) return;
-    if (formatWarnings.length && !confirm(formatWarnings.map((w) => w.msg).join("\n") + "\n\nSave anyway?")) return;
+    if (linked === 1 && !(await askConfirm({
+      title: "Save with only one platform?",
+      message: "Only one platform is linked, so this bridge won't relay messages until you link another one.",
+      confirmLabel: "Save anyway",
+      confirmIcon: "fa-save",
+      tone: "warning",
+    }))) return;
+    if (formatWarnings.length && !(await askConfirm({
+      title: "Some channel IDs look wrong",
+      message: "Check these before saving:",
+      details: formatWarnings.map((w) => w.msg),
+      confirmLabel: "Save anyway",
+      confirmIcon: "fa-save",
+      tone: "warning",
+    }))) return;
 
     state.highlight = index;
     const ok = await applyConfig(next, { successMessage: editingIndex === null ? "Bridge added." : `Bridge #${index + 1} saved.` });
@@ -1015,7 +1187,13 @@
   }
 
   async function deleteBridge(index) {
-    if (!confirm(`Delete bridge #${index + 1}? Its channels and webhooks are removed on every platform. Bridges after it move up one position.`)) return;
+    if (!(await askConfirm({
+      title: `Delete bridge #${index + 1}?`,
+      message: "Its channels and webhooks are removed on every platform. Bridges after it move up one position.",
+      confirmLabel: "Delete bridge",
+      confirmIcon: "fa-trash",
+      tone: "danger",
+    }))) return;
     const card = document.querySelector(`[data-bridge="${index}"]`);
     if (card) card.classList.add("is-pending");
     const next = clone(state.config);
@@ -1227,8 +1405,14 @@
       resetJsonReview();
       runJsonCheck();
     });
-    $("json_reset").addEventListener("click", () => {
-      if (!confirm("Discard your edits and reload the current config?")) return;
+    $("json_reset").addEventListener("click", async () => {
+      if (!(await askConfirm({
+        title: "Discard your edits?",
+        message: "The editor goes back to the current config. Your unsaved edits are lost.",
+        confirmLabel: "Discard edits",
+        confirmIcon: "fa-undo",
+        tone: "warning",
+      }))) return;
       $("json_text").value = JSON.stringify(state.config, null, 2);
       resetJsonReview();
       runJsonCheck();
@@ -1238,11 +1422,21 @@
     $("json_send").addEventListener("click", sendJson);
 
     document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeModal(b.dataset.close)));
-    document.addEventListener("keydown", (e) => {
+    $("confirm_ok").addEventListener("click", () => settleConfirm(true));
+    $("confirm_cancel").addEventListener("click", () => settleConfirm(false));
+    document.addEventListener("keydown", async (e) => {
       if (e.key !== "Escape") return;
-      const open = [...document.querySelectorAll("[data-modal]:not(.hidden)")].pop();
+      // Topmost open modal; the confirmation dialog is last in the page, so it wins when open.
+      const open = [...document.querySelectorAll("[data-modal]:not(.hidden):not(.is-closing)")].pop();
       if (!open) return;
-      if (open.id === "json-modal" && !confirm("Close the JSON editor? Unsaved edits are lost.")) return;
+      const jsonEdited = open.id === "json-modal" && $("json_text").value !== JSON.stringify(state.config, null, 2);
+      if (jsonEdited && !(await askConfirm({
+        title: "Close the JSON editor?",
+        message: "Your unsaved edits are lost.",
+        confirmLabel: "Close editor",
+        confirmIcon: "fa-times",
+        tone: "warning",
+      }))) return;
       closeModal(open.id);
     });
 
@@ -1250,7 +1444,6 @@
     if (avatar && /^https:\/\//.test(avatar)) {
       $("profileimage").src = avatar;
       $("profileimage").classList.remove("hidden");
-      $("profileplaceholder").classList.add("hidden");
     }
   }
 
