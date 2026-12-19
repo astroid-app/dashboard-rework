@@ -16,7 +16,7 @@
   <link rel="icon" href="favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
-  <meta name="description" content="Astroid enables seamless integration of Discord, Guilded, Nerimity, and Revolt servers. Messaging across platforms, fostering streamlined communication on community growth. Expand your reach and engage with a broader audience, accelerating online community development.">
+  <meta name="description" content="Manage your Astroid Endpoints with ease. Astroid Orbit Hub is a web-based control panel that allows you to manage your Astroid endpoints.">
   <meta name="author" content="💖 Astroid Orbit Hub">
   <meta content="#3D66EEFF" data-react-helmet="true" name="theme-color">
   <meta property="og:image" content="favicon.png">
